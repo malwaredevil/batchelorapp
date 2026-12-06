@@ -24,6 +24,8 @@ export interface AppConfigDefault {
   type: "string" | "integer" | "float" | "boolean" | "time" | "day-list";
   label: string;
   description?: string;
+  /** Seed a visible but unconfigured row; automatic work needs an owner-saved value. */
+  requiresExplicitValue?: boolean;
 }
 
 // Canonical weekday codes used by "day-list" config values, Sunday-first to
@@ -262,6 +264,7 @@ export const APP_CONFIG_DEFAULTS: AppConfigDefault[] = [
     module: "comm_check",
     key: "daily_time",
     value: "00:01",
+    requiresExplicitValue: true,
     type: "time",
     label: "Email/SMS/Slack check time",
     description:
@@ -271,6 +274,7 @@ export const APP_CONFIG_DEFAULTS: AppConfigDefault[] = [
     module: "comm_check",
     key: "daily_days",
     value: "sun,mon,tue,wed,thu,fri,sat",
+    requiresExplicitValue: true,
     type: "day-list",
     label: "Email/SMS/Slack check days",
     description:
@@ -280,6 +284,7 @@ export const APP_CONFIG_DEFAULTS: AppConfigDefault[] = [
     module: "comm_check",
     key: "phone_time",
     value: "19:00",
+    requiresExplicitValue: true,
     type: "time",
     label: "Phone check time",
     description: "Time of day (owner's timezone) the phone comms check fires.",
@@ -288,6 +293,7 @@ export const APP_CONFIG_DEFAULTS: AppConfigDefault[] = [
     module: "comm_check",
     key: "phone_days",
     value: "sun,mon,tue,wed,thu,fri,sat",
+    requiresExplicitValue: true,
     type: "day-list",
     label: "Phone check days",
     description: "Days of the week the phone comms check fires.",
@@ -485,7 +491,11 @@ async function bootstrapDefaults(): Promise<void> {
         APP_CONFIG_DEFAULTS.map((d) => ({
           module: d.module,
           key: d.key,
-          value: d.value,
+          // Missing action-authorizing settings must not silently become an
+          // active schedule. Keep the row editable in the Control Panel, but
+          // blank until the owner supplies a valid value. Conflict handling
+          // below preserves every existing saved value.
+          value: d.requiresExplicitValue ? "" : d.value,
           type: d.type,
           label: d.label,
           description: d.description ?? null,

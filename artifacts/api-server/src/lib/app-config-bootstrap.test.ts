@@ -319,6 +319,22 @@ describe("bootstrapDefaults() — orphan pruning", () => {
 // ── Default seeding ──────────────────────────────────────────────────────────
 
 describe("bootstrapDefaults() — default seeding", () => {
+  it("seeds every missing communications schedule setting as unconfigured", async () => {
+    selectQueue.push([], [], []);
+    const { getAllConfig } = await import("./app-config");
+    await getAllConfig();
+    const schedules = insertCalls[0].values.filter(
+      (row) => row.module === "comm_check",
+    );
+    expect(schedules.map((row) => row.key).sort()).toEqual([
+      "daily_days",
+      "daily_time",
+      "phone_days",
+      "phone_time",
+    ]);
+    expect(schedules.every((row) => row.value === "")).toBe(true);
+  });
+
   it("calls INSERT with ON CONFLICT DO NOTHING for every APP_CONFIG_DEFAULTS entry", async () => {
     // Step 3 pre-fetch — empty, no UPDATEs.
     selectQueue.push([]);

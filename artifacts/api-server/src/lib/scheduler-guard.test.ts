@@ -574,7 +574,7 @@ describe("recordScheduledTaskSuccess", () => {
 
     const recording = recordScheduledTaskSuccess("sentry-error-nudges");
     await vi.advanceTimersByTimeAsync(501);
-    await recording;
+    expect(await recording).toBe(true);
 
     expect(mockExecute).toHaveBeenCalledTimes(2);
     expect(logger.warn).toHaveBeenCalledWith(
@@ -585,20 +585,56 @@ describe("recordScheduledTaskSuccess", () => {
     );
   });
 
-  it("keeps the existing non-fatal behavior only after the retry also fails", async () => {
+  it("records completion after two wrapped connection timeouts without replaying task work", async () => {
+    const timeout = new Error("Failed query", {
+      cause: new Error("Connection terminated due to connection timeout"),
+    });
+    mockExecute
+      .mockRejectedValueOnce(timeout)
+      .mockRejectedValueOnce(timeout)
+      .mockResolvedValueOnce({ rows: [] });
+
+    const recording = recordScheduledTaskSuccess("gmail-scan");
+    await vi.advanceTimersByTimeAsync(1_501);
+
+    expect(await recording).toBe(true);
+    expect(mockExecute).toHaveBeenCalledTimes(3);
+    expect(logger.info).toHaveBeenCalledWith(
+      { taskName: "gmail-scan", diagnosticStage: "completion_recorded" },
+      "scheduler-guard: task success recorded",
+    );
+    for (const [query] of mockExecute.mock.calls) {
+      expect(new PgDialect().sqlToQuery(query).sql).toContain(
+        "UPDATE scheduler_runs",
+      );
+    }
+  });
+
+  it("returns false without throwing after all bounded completion writes fail", async () => {
     mockExecute.mockRejectedValue(
       new Error("Connection terminated unexpectedly"),
     );
 
     const recording = recordScheduledTaskSuccess("sentry-error-nudges");
-    await vi.advanceTimersByTimeAsync(501);
-    await recording;
+    await vi.advanceTimersByTimeAsync(1_501);
+    expect(await recording).toBe(false);
 
-    expect(mockExecute).toHaveBeenCalledTimes(2);
+    expect(mockExecute).toHaveBeenCalledTimes(3);
     expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ taskName: "sentry-error-nudges" }),
+      expect.objectContaining({
+        taskName: "sentry-error-nudges",
+        diagnosticStage: "completion_record_failed",
+        workCompleted: true,
+      }),
       "scheduler-guard: failed to record task success — continuing",
     );
+    expect(logger.info).not.toHaveBeenCalled();
+  });
+
+  it("does not retry permanent completion-write errors", async () => {
+    mockExecute.mockRejectedValue(new Error("permission denied"));
+    expect(await recordScheduledTaskSuccess("gmail-scan")).toBe(false);
+    expect(mockExecute).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -953,10 +989,10 @@ describe("startSchedulerHeartbeat", () => {
     );
     expect(statuses).toContain("error");
     expect(statuses).not.toContain("ok");
-
     // logger.error must be called with stale containing only "stale-task"
     expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({
+        diagnosticStage: "tasks_overdue",
         stale: expect.arrayContaining([
           expect.objectContaining({ name: "stale-task" }),
         ]),
@@ -1289,6 +1325,7 @@ describe("startSchedulerHeartbeat", () => {
     // report an "error" check-in to Sentry rather than silently swallowing
     // the failure (which would make Sentry think everything is fine).
     mockExecute.mockRejectedValue(new Error("DB connection lost"));
+    vi.mocked(Sentry.captureCheckIn).mockReturnValueOnce("failed-health-read");
 
     stopHeartbeat = startSchedulerHeartbeat();
     // Unclassified/permanent errors fail immediately, without retries.
@@ -1300,6 +1337,13 @@ describe("startSchedulerHeartbeat", () => {
     expect(statuses).toContain("in_progress");
     expect(statuses).toContain("error");
     expect(statuses).not.toContain("ok");
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        checkInId: "failed-health-read",
+        diagnosticStage: "health_read_failed",
+      }),
+      "scheduler-heartbeat: failed to evaluate scheduler health — reporting error check-in",
+    );
   });
 
   it("retries once on a transient connection error and still reports ok", async () => {
@@ -1341,6 +1385,51 @@ describe("startSchedulerHeartbeat", () => {
     ).mock.calls.map((args) => (args[0] as { status: string }).status);
     expect(statuses).toContain("error");
     expect(statuses).not.toContain("ok");
+  });
+
+  it("distinguishes an evaluation failure from an unavailable health read", async () => {
+    mockExecute.mockResolvedValue({
+      get rows() {
+        throw new Error("Cannot evaluate health rows");
+      },
+    });
+    stopHeartbeat = startSchedulerHeartbeat();
+    await vi.advanceTimersByTimeAsync(FIRST_CHECK_DELAY_MS);
+
+    expect(mockExecute).toHaveBeenCalledOnce();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        diagnosticStage: "health_evaluation_failed",
+      }),
+      "scheduler-heartbeat: failed to evaluate scheduler health — reporting error check-in",
+    );
+    expect(Sentry.captureCheckIn).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "error" }),
+    );
+  });
+
+  it("reports a verified recovery only after a later health read succeeds", async () => {
+    mockExecute.mockRejectedValue(new Error("connection timeout"));
+    stopHeartbeat = startSchedulerHeartbeat();
+    await vi.advanceTimersByTimeAsync(FIRST_CHECK_DELAY_MS + 16_000);
+    expect(logger.info).not.toHaveBeenCalledWith(
+      expect.objectContaining({ diagnosticStage: "health_verified" }),
+      expect.anything(),
+    );
+
+    mockExecute.mockResolvedValue({ rows: [] });
+    vi.mocked(Sentry.captureCheckIn).mockReturnValueOnce("recovered-health");
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS);
+    expect(logger.info).toHaveBeenCalledWith(
+      { checkInId: "recovered-health", diagnosticStage: "health_verified" },
+      "scheduler-heartbeat: scheduler health verified",
+    );
+    expect(Sentry.captureCheckIn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        checkInId: "recovered-health",
+        status: "ok",
+      }),
+    );
   });
 
   it("recovers on the third read after two wrapped database timeouts without sending an error check-in", async () => {

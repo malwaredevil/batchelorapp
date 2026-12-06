@@ -405,6 +405,25 @@ describe("app-config drift guard", () => {
     const sites = extractCallSites(SRC_DIR);
     const usedKeys = new Set(sites.map((s) => `${s.module}::${s.key}`));
 
+    // Communications schedules intentionally use a strict single snapshot,
+    // not getConfig's fail-open defaults. Count only keys actually required
+    // by that reader; removing a key still exposes its stale default here.
+    const scheduleSource = fs.readFileSync(
+      path.join(SRC_DIR, "lib/comm-check-scheduler.ts"),
+      "utf8",
+    );
+    if (/getAllConfig\("comm_check"\)/.test(scheduleSource)) {
+      for (const match of scheduleSource.matchAll(
+        /requiredValue\("([^"]+)"/g,
+      )) {
+        const key = `comm_check::${match[1]}`;
+        expect(
+          APP_CONFIG_DEFAULTS.some((d) => `${d.module}::${d.key}` === key),
+        ).toBe(true);
+        usedKeys.add(key);
+      }
+    }
+
     const unused = APP_CONFIG_DEFAULTS.filter(
       (d) => !usedKeys.has(`${d.module}::${d.key}`),
     );

@@ -107,11 +107,12 @@ export const STUCK_CLAIM_THRESHOLD_MS = 10 * 60 * 1000; // 10 minutes
  * Records that a scheduled task completed successfully.
  * Call this after the task's work finishes without error so that
  * scheduler_runs.last_success_at is kept up to date for observability.
- * Non-fatal: a recording failure logs a warning but does not throw.
+ * Returns whether completion was persisted. A recording failure is non-fatal:
+ * callers must not replay completed work merely because its marker failed.
  */
 export async function recordScheduledTaskSuccess(
   taskName: string,
-): Promise<void> {
+): Promise<boolean> {
   try {
     await withRetry(
       () =>
@@ -121,15 +122,25 @@ export async function recordScheduledTaskSuccess(
           WHERE name = ${taskName}
         `),
       {
-        maxAttempts: 2,
         label: `scheduler-guard: record success (${taskName})`,
       },
     );
+    logger.info(
+      { taskName, diagnosticStage: "completion_recorded" },
+      "scheduler-guard: task success recorded",
+    );
+    return true;
   } catch (err) {
     logger.warn(
-      { err, taskName },
+      {
+        err,
+        taskName,
+        diagnosticStage: "completion_record_failed",
+        workCompleted: true,
+      },
       "scheduler-guard: failed to record task success — continuing",
     );
+    return false;
   }
 }
 
@@ -536,6 +547,7 @@ export function startSchedulerHeartbeat(): () => void {
   let startupTimeout: ReturnType<typeof setTimeout> | null = null;
   let interval: ReturnType<typeof setInterval> | null = null;
   const run = async (): Promise<void> => {
+    let diagnosticStage = "health_read_failed";
     const checkInId = Sentry.captureCheckIn(
       { monitorSlug: HEARTBEAT_MONITOR_SLUG, status: "in_progress" },
       {
@@ -569,6 +581,7 @@ export function startSchedulerHeartbeat(): () => void {
         },
       );
 
+      diagnosticStage = "health_evaluation_failed";
       const now = Date.now();
       const staleCandidates: Array<{
         name: string;
@@ -678,6 +691,7 @@ export function startSchedulerHeartbeat(): () => void {
         logger.error(
           {
             checkInId,
+            diagnosticStage: "tasks_overdue",
             stale,
             staleTaskCount: stale.length,
             staleTaskNames: stale.map((task) => task.name).join(", "),
@@ -690,6 +704,10 @@ export function startSchedulerHeartbeat(): () => void {
           status: "error",
         });
       } else {
+        logger.info(
+          { checkInId, diagnosticStage: "health_verified" },
+          "scheduler-heartbeat: scheduler health verified",
+        );
         Sentry.captureCheckIn({
           checkInId,
           monitorSlug: HEARTBEAT_MONITOR_SLUG,
@@ -698,7 +716,7 @@ export function startSchedulerHeartbeat(): () => void {
       }
     } catch (err) {
       logger.warn(
-        { err },
+        { err, checkInId, diagnosticStage },
         "scheduler-heartbeat: failed to evaluate scheduler health — reporting error check-in",
       );
       Sentry.captureCheckIn({

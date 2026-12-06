@@ -2,11 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockPoolQuery = vi.hoisted(() => vi.fn());
 const mockDbSelect = vi.hoisted(() => vi.fn());
+const mockDbInsert = vi.hoisted(() => vi.fn());
+const mockDbUpdate = vi.hoisted(() => vi.fn());
+const mockDbDelete = vi.hoisted(() => vi.fn());
 const mockSendSms = vi.hoisted(() => vi.fn());
 const mockPostSlackMessage = vi.hoisted(() => vi.fn());
 const mockOpenDmChannel = vi.hoisted(() => vi.fn());
 const mockResendSend = vi.hoisted(() => vi.fn());
 const mockInitiateOutboundCall = vi.hoisted(() => vi.fn());
+const mockGetAllConfig = vi.hoisted(() => vi.fn());
 const { mockReconcileOutboundCallOutcome, MockOutboundCallIndeterminateError } =
   vi.hoisted(() => ({
     mockReconcileOutboundCallOutcome: vi.fn(),
@@ -18,11 +22,27 @@ vi.mock("@workspace/db", async (importOriginal) => {
   return {
     ...real,
     pool: { query: mockPoolQuery },
-    db: { select: mockDbSelect },
+    db: {
+      select: mockDbSelect,
+      insert: mockDbInsert,
+      update: mockDbUpdate,
+      delete: mockDbDelete,
+    },
   };
 });
 
 vi.mock("./sms", () => ({ sendSms: mockSendSms }));
+vi.mock("./app-config", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./app-config")>()),
+  getAllConfig: mockGetAllConfig,
+  getConfig: vi.fn(
+    async (
+      _module: string,
+      _key: string,
+      fallback: string | number | boolean,
+    ) => fallback,
+  ),
+}));
 vi.mock("./slack", () => ({
   slackConfigured: vi.fn(() => true),
   openDmChannel: mockOpenDmChannel,
@@ -45,6 +65,7 @@ vi.mock("resend", () => ({
 
 import {
   getCommCheckScheduleDecision,
+  runCommCheckSchedulerTick,
   runDailyCommCheck,
   runPhoneCommCheck,
   runChannelCheck,
@@ -233,6 +254,181 @@ describe("comm-check owner-local schedule decisions", () => {
       minuteOfDay: 9 * 60 + 30,
       dailyDue: true,
     });
+  });
+});
+
+describe("comm-check automatic schedule safeguards", () => {
+  const savedRows = [
+    { module: "comm_check", key: "daily_time", value: "08:30" },
+    { module: "comm_check", key: "daily_days", value: "sun" },
+    { module: "comm_check", key: "phone_time", value: "08:30" },
+    { module: "comm_check", key: "phone_days", value: "sat" },
+  ];
+
+  function expectNoDispatch() {
+    expect(mockPoolQuery).not.toHaveBeenCalled();
+    expect(mockResendSend).not.toHaveBeenCalled();
+    expect(mockSendSms).not.toHaveBeenCalled();
+    expect(mockPostSlackMessage).not.toHaveBeenCalled();
+    expect(mockInitiateOutboundCall).not.toHaveBeenCalled();
+  }
+
+  beforeEach(() => {
+    mockGetAllConfig.mockReset().mockResolvedValue(savedRows);
+    installCommCheckLedger();
+  });
+
+  it("skips a failed settings read, logs safely, and retries settings on the next tick", async () => {
+    mockGetAllConfig.mockRejectedValueOnce(new Error("database unavailable"));
+    const now = new Date("2026-11-25T02:07:00Z");
+    await expect(runCommCheckSchedulerTick(now)).resolves.toBeNull();
+    expectNoDispatch();
+    expect(logger.warn).toHaveBeenCalledWith(
+      { reason: "schedule_unavailable_or_invalid", retryInMs: 300_000 },
+      "comm-check: automatic checks skipped; saved schedule could not be verified",
+    );
+    await expect(runCommCheckSchedulerTick(now)).resolves.toMatchObject({
+      weekday: "wed",
+      dailyDue: false,
+      phoneDue: false,
+    });
+    expect(mockGetAllConfig).toHaveBeenCalledTimes(2);
+    expect(mockGetAllConfig).toHaveBeenCalledWith("comm_check");
+    expectNoDispatch();
+  });
+
+  it("does not activate a missing schedule key when the real config reader bootstraps at startup", async () => {
+    const actualConfig =
+      await vi.importActual<typeof import("./app-config")>("./app-config");
+    actualConfig.invalidateConfigCache();
+    const rows = savedRows
+      .filter((row) => row.key !== "daily_days")
+      .map((row) => ({ ...row }));
+    mockDbDelete.mockReturnValue({ where: async () => [] });
+    mockDbInsert.mockReturnValue({
+      values: (defaults: typeof rows) => ({
+        onConflictDoNothing: async () => {
+          for (const row of defaults) {
+            if (
+              !rows.some(
+                (saved) => saved.module === row.module && saved.key === row.key,
+              )
+            ) {
+              rows.push({ ...row });
+            }
+          }
+        },
+      }),
+    });
+    mockDbUpdate.mockReturnValue({
+      set: () => ({ where: async () => [] }),
+    });
+    mockDbSelect.mockImplementation((selection?: Record<string, unknown>) => ({
+      from: () => {
+        if (selection && "timezone" in selection) {
+          return {
+            where: () => ({
+              limit: async () => [{ timezone: "Europe/Berlin" }],
+            }),
+          };
+        }
+        const result = Promise.resolve(rows);
+        return Object.assign(result, {
+          where: async () => [],
+          orderBy: async () => rows,
+        });
+      },
+    }));
+    mockGetAllConfig.mockImplementation(actualConfig.getAllConfig);
+
+    await expect(
+      runCommCheckSchedulerTick(new Date("2026-11-25T20:00:00Z")),
+    ).resolves.toBeNull();
+    expect(
+      rows.find(
+        (row) => row.module === "comm_check" && row.key === "daily_days",
+      )?.value,
+    ).toBe("");
+    for (const saved of savedRows.filter((row) => row.key !== "daily_days")) {
+      expect(
+        rows.find((row) => row.module === saved.module && row.key === saved.key)
+          ?.value,
+      ).toBe(saved.value);
+    }
+    expect(mockDbInsert).toHaveBeenCalled();
+    expectNoDispatch();
+  });
+
+  it.each(savedRows.map((row) => row.key))(
+    "skips all automatic dispatch if %s is missing, even on a scheduled day",
+    async (key) => {
+      mockGetAllConfig.mockResolvedValue(
+        savedRows.filter((row) => row.key !== key),
+      );
+      await expect(
+        runCommCheckSchedulerTick(new Date("2026-11-22T08:00:00Z")),
+      ).resolves.toBeNull();
+      expectNoDispatch();
+    },
+  );
+
+  it.each([
+    ["daily_time", "25:00"],
+    ["phone_time", "not a time"],
+    ["daily_days", "sun,garbage"],
+    ["phone_days", ""],
+    ["daily_days", "sun,sun"],
+  ])("skips invalid %s (%s) instead of using defaults", async (key, value) => {
+    mockGetAllConfig.mockResolvedValue(
+      savedRows.map((row) => (row.key === key ? { ...row, value } : row)),
+    );
+    await expect(
+      runCommCheckSchedulerTick(new Date("2026-11-22T08:00:00Z")),
+    ).resolves.toBeNull();
+    expectNoDispatch();
+  });
+
+  it.each([
+    "2026-11-23T20:00:00Z",
+    "2026-11-24T20:00:00Z",
+    "2026-11-25T20:00:00Z",
+    "2026-11-26T20:00:00Z",
+    "2026-11-27T20:00:00Z",
+    "2026-11-21T07:29:00Z",
+    "2026-11-22T07:29:00Z",
+  ])("does not dispatch outside the saved days/times: %s", async (time) => {
+    await expect(
+      runCommCheckSchedulerTick(new Date(time)),
+    ).resolves.toMatchObject({
+      dailyDue: false,
+      phoneDue: false,
+    });
+    expectNoDispatch();
+  });
+
+  it("keeps phone checks on Saturday only", async () => {
+    await expect(
+      runCommCheckSchedulerTick(new Date("2026-11-21T07:30:00Z")),
+    ).resolves.toMatchObject({ dailyDue: false, phoneDue: true });
+    expect(mockInitiateOutboundCall).toHaveBeenCalledTimes(1);
+    expect(mockResendSend).not.toHaveBeenCalled();
+    expect(mockSendSms).not.toHaveBeenCalled();
+    expect(mockPostSlackMessage).not.toHaveBeenCalled();
+  });
+
+  it("resumes Sunday message checks after settings recover without placing a phone call", async () => {
+    mockGetAllConfig.mockRejectedValueOnce(new Error("database unavailable"));
+    const now = new Date("2026-11-22T07:30:00Z");
+    await expect(runCommCheckSchedulerTick(now)).resolves.toBeNull();
+    expectNoDispatch();
+    await expect(runCommCheckSchedulerTick(now)).resolves.toMatchObject({
+      dailyDue: true,
+      phoneDue: false,
+    });
+    expect(mockResendSend).toHaveBeenCalledTimes(1);
+    expect(mockSendSms).toHaveBeenCalledTimes(1);
+    expect(mockPostSlackMessage).toHaveBeenCalledTimes(1);
+    expect(mockInitiateOutboundCall).not.toHaveBeenCalled();
   });
 });
 

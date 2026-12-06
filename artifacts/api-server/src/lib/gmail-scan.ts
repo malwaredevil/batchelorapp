@@ -405,11 +405,25 @@ export function startGmailScanScheduler(): () => void {
     logger.info("gmail-scan: run starting");
     try {
       await scanAllGmailConnections();
-      logger.info({ durationMs: Date.now() - t0 }, "gmail-scan: run complete");
-      await recordScheduledTaskSuccess("gmail-scan");
+      const successRecorded = await recordScheduledTaskSuccess("gmail-scan");
+      logger.info(
+        {
+          taskName: "gmail-scan",
+          durationMs: Date.now() - t0,
+          workCompleted: true,
+          successRecorded,
+        },
+        "gmail-scan: run complete",
+      );
     } catch (err) {
       logger.error(
-        { err, durationMs: Date.now() - t0 },
+        {
+          err,
+          taskName: "gmail-scan",
+          diagnosticStage: "task_work_failed",
+          workCompleted: false,
+          durationMs: Date.now() - t0,
+        },
         "gmail-scan: run failed",
       );
       recordScheduledTaskFailure("gmail-scan");

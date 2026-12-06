@@ -53,7 +53,7 @@ test("patched XML parser still reads feed data and rejects unfinished stop nodes
 test("Workbox builds a real precache manifest with patched glob and minimatch", async () => {
   const globRequire = createRequire(workboxRequire.resolve("glob"));
   assert.equal(workboxRequire("glob/package.json").version, "14.0.6");
-  assert.equal(globRequire("minimatch/package.json").version, "11.0.9");
+  assert.equal(globRequire("minimatch/package.json").version, "11.0.10");
   const directory = mkdtempSync(join(tmpdir(), "batchelor-precache-"));
   try {
     mkdirSync(join(directory, "nested"));
@@ -90,7 +90,7 @@ test("FileList retains include/exclude behavior with patched minimatch", () => {
   const ejsRequire = createRequire(rollupRequire.resolve("ejs"));
   const jakeRequire = createRequire(ejsRequire.resolve("jake"));
   const filelistRequire = createRequire(jakeRequire.resolve("filelist"));
-  assert.equal(filelistRequire("minimatch/package.json").version, "11.0.9");
+  assert.equal(filelistRequire("minimatch/package.json").version, "11.0.10");
   const { FileList } = jakeRequire("filelist");
   const directory = mkdtempSync(join(tmpdir(), "batchelor-filelist-"));
   try {
@@ -107,6 +107,27 @@ test("FileList retains include/exclude behavior with patched minimatch", () => {
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test("Terser omits original source content when includeSources is false", async () => {
+  const terserPluginRequire = createRequire(
+    workboxRequire.resolve("@rollup/plugin-terser"),
+  );
+  assert.equal(terserPluginRequire("terser/package.json").version, "5.51.3");
+  const { minify } = terserPluginRequire("terser");
+  const source =
+    "function double(value) { return value * 2; } console.log(double(4));";
+  const result = await minify(
+    { "input.js": source },
+    { sourceMap: { filename: "output.js", includeSources: false } },
+  );
+  assert.ok(result.code);
+  const map = JSON.parse(result.map);
+  assert.deepEqual(map.sources, ["input.js"]);
+  assert.ok(
+    !map.sourcesContent ||
+      map.sourcesContent.every((value: unknown) => value === null),
+  );
 });
 
 test("every Zod consumer uses the patched major and compatible entry points", () => {

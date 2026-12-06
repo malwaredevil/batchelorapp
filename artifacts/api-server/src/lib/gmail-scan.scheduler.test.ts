@@ -48,6 +48,7 @@ vi.mock("./logger", () => ({
 
 import { startGmailScanScheduler } from "./gmail-scan";
 import { getSchedulerPollIntervalMs } from "./scheduler-guard";
+import { logger } from "./logger";
 
 const HOUR_MS = 60 * 60 * 1000;
 const SCAN_INTERVAL_MS = 6 * HOUR_MS;
@@ -59,7 +60,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.connections.mockResolvedValue([]);
   mocks.accessToken.mockResolvedValue(null);
-  mocks.success.mockResolvedValue(undefined);
+  mocks.success.mockResolvedValue(true);
 });
 
 afterEach(() => {
@@ -80,6 +81,14 @@ describe("Gmail scheduler due-work polling", () => {
     expect(mocks.accessToken.mock.calls).toEqual([[1], [2]]);
     expect(mocks.failure).toHaveBeenCalledExactlyOnceWith("gmail-scan");
     expect(mocks.success).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        taskName: "gmail-scan",
+        diagnosticStage: "task_work_failed",
+        workCompleted: false,
+      }),
+      "gmail-scan: run failed",
+    );
     await vi.advanceTimersByTimeAsync(HOUR_MS);
     expect(mocks.connections).toHaveBeenCalledOnce();
     expect(mocks.accessToken).toHaveBeenCalledTimes(2);
@@ -143,6 +152,32 @@ describe("Gmail scheduler due-work polling", () => {
     finishScan([]);
     await vi.advanceTimersByTimeAsync(0);
     expect(mocks.success).toHaveBeenCalledExactlyOnceWith("gmail-scan");
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        durationMs: HOUR_MS,
+        workCompleted: true,
+        successRecorded: true,
+      }),
+      "gmail-scan: run complete",
+    );
+  });
+
+  it("distinguishes completed work from a lost completion marker without rescanning", async () => {
+    mocks.claim.mockResolvedValueOnce(true).mockResolvedValue(false);
+    mocks.success.mockResolvedValue(false);
+    stop = startGmailScanScheduler();
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+
+    expect(mocks.connections).toHaveBeenCalledOnce();
+    expect(mocks.success).toHaveBeenCalledExactlyOnceWith("gmail-scan");
+    expect(mocks.failure).not.toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workCompleted: true,
+        successRecorded: false,
+      }),
+      "gmail-scan: run complete",
+    );
   });
 
   it("stops polling when the scheduler is stopped", async () => {

@@ -6,7 +6,12 @@ import { sendSms } from "./sms";
 import { openDmChannel, postSlackMessage, slackConfigured } from "./slack";
 import { logger } from "./logger";
 import { communicationLogOutcome } from "./communication-log-outcome";
-import { getConfig, type DayListCode } from "./app-config";
+import {
+  getAllConfig,
+  getConfig,
+  validateConfigValue,
+  type DayListCode,
+} from "./app-config";
 import { isValidIanaTimeZone } from "./timezone";
 import {
   initiateOutboundCall,
@@ -795,22 +800,41 @@ const POLL_INTERVAL_MS = 5 * 60 * 1000;
 
 export async function runCommCheckSchedulerTick(
   now: Date = new Date(),
-): Promise<CommCheckScheduleDecision> {
+): Promise<CommCheckScheduleDecision | null> {
   const tz = await getEffectiveTimezone();
-  const schedule: CommCheckSchedule = {
-    dailyTime: await getConfig("comm_check", "daily_time", "00:01"),
-    dailyDays: await getConfig(
-      "comm_check",
-      "daily_days",
-      "sun,mon,tue,wed,thu,fri,sat",
-    ),
-    phoneTime: await getConfig("comm_check", "phone_time", "19:00"),
-    phoneDays: await getConfig(
-      "comm_check",
-      "phone_days",
-      "sun,mon,tue,wed,thu,fri,sat",
-    ),
-  };
+  let schedule: CommCheckSchedule;
+  try {
+    // Read one consistent settings snapshot through the strict accessor.
+    // The defaulting config accessor swallows read failures and supplies defaults;
+    // those defaults must never authorize unsolicited calls or messages.
+    const rows = await getAllConfig("comm_check");
+    const requiredValue = (key: string, type: "time" | "day-list"): string => {
+      const row = rows.find((r) => r.key === key);
+      if (!row || validateConfigValue(type, row.value) !== null) {
+        throw new Error(
+          `Missing or invalid comm-check schedule setting: ${key}`,
+        );
+      }
+      return row.value;
+    };
+    schedule = {
+      dailyTime: requiredValue("daily_time", "time"),
+      dailyDays: requiredValue("daily_days", "day-list"),
+      phoneTime: requiredValue("phone_time", "time"),
+      phoneDays: requiredValue("phone_days", "day-list"),
+    };
+  } catch {
+    // A later poll will retry the read, never the send, until settings recover.
+    // Do not include settings values or database error details in this log.
+    logger.warn(
+      {
+        reason: "schedule_unavailable_or_invalid",
+        retryInMs: POLL_INTERVAL_MS,
+      },
+      "comm-check: automatic checks skipped; saved schedule could not be verified",
+    );
+    return null;
+  }
   const decision = getCommCheckScheduleDecision(now, tz, schedule);
 
   if (decision.dailyDue) {

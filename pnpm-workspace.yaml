@@ -115,7 +115,8 @@ overrides:
   # vulnerable modern matcher versions. Preserve legacy glob 7/minimatch 3 APIs;
   # regression tests exercise the real Workbox and FileList consumers.
   "glob@>=9 <14.0.2": "14.0.6" # GHSA-3g3m-2fjr-6pw4: stop traversal after abort.
-  "minimatch@>=7 <11.0.1": "11.0.9" # GHSA-g3hv-75wg-m249: bound pattern expansion.
+  "minimatch@>=7 <11.0.10": "11.0.10" # Also fixes GHSA-3924-r96c-gp9w shared matcher-cache poisoning.
+  terser: "5.51.3" # GHSA-6jpm-p5cq-9q44: respect includeSources:false in generated source maps.
   jake: ">=12.10.1 <13" # required by ejs; v12 uses filelist@^2, eliminating brace-expansion@^2 chain
   body-parser: "2.4.0" # Patched compressed-body teardown DoS; retain Express's major.
   js-yaml: 4.3.2 # GHSA-5p4m-2wfm-xmqj/CVE-2026-59870 plus maxTotalMergeKeys CPU-limit bypass; patched 4.3.2. Keep EXACT pin (not a range) — an unbounded override previously let js-yaml jump to an ESM-only v5 and broke orval codegen (see orval-codegen-js-yaml-pin memory)
@@ -133,7 +134,8 @@ overrides:
   # new major can never be silently selected by a future lockfile regeneration.
   "@xmldom/xmldom": ">=0.8.15 <0.9" # GHSA-6gmq-8vp8-gcm6: namespace-confusion issue; patched 0.8.15; mammoth expects ^0.8
   browserslist: ">=4.28.7 <5" # GHSA-c83g-rgw3-j3cx / GHSA-73wf-gq98-2v4g: arbitrary file read + poisoned-stats DoS; patched 4.28.7
-  dompurify: "3.4.17" # GHSA-cg2g-xh64-v4q7 / GHSA-mrv2-3pqr-j5jr; retain the parent's major.
+  cross-spawn: "7.1.1" # Patched Windows command/argument injection; preserve ESLint's CommonJS-compatible major.
+  dompurify: "3.5.1" # Includes GHSA-hrxw-jjj6-2g2j SAFE_FOR_TEMPLATES fix; retain the parent's major.
   fast-copy: "4.1.2" # GHSA-jggr-w7fw-pc2j: stack exhaustion; compatible pino-pretty transitive patch.
   fast-uri: "3.1.9" # Patched URI scheme and host canonicalization.
   "undici@^7": "7.30.1" # Patched EventSource/SRI/content-encoding handling; preserve jsdom's major.

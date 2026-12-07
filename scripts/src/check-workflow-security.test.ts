@@ -68,7 +68,7 @@ const workspaceNode = workspaceSetup.runs.steps.find(
 assert.equal(workspaceNode.with["package-manager-cache"], false);
 assert.equal(
   workspaceNode.with.cache,
-  "${{ vars.CI_PNPM_CACHE == 'true' && 'pnpm' || '' }}",
+  undefined,
   "cache quota exhaustion must not block installs or skip any actual tests",
 );
 
@@ -281,6 +281,16 @@ runs:
       shell: bash
 `;
 assert.deepEqual(inspectActionFile(safeAction, "action.yml"), []);
+assert.match(
+  inspectActionFile(
+    safeAction.replace(
+      "persist-credentials: false",
+      "persist-credentials: ${{ vars.CACHE }}",
+    ),
+    "action.yml",
+  ).join("\n"),
+  /repository vars are unavailable in composite actions/,
+);
 
 const floatingActionRef = safeAction.replace(
   "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",

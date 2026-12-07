@@ -177,6 +177,13 @@ export function inspectActionFile(source: string, label: string): string[] {
     const location = `${label}: step ${index + 1}`;
     const uses = typeof step.uses === "string" ? step.uses : "";
 
+    const expressions = JSON.stringify(step).match(/\$\{\{.*?\}\}/g) ?? [];
+    if (expressions.some((expression) => /\bvars\s*[.[]/.test(expression))) {
+      errors.push(
+        `${location}: repository vars are unavailable in composite actions; pass them as inputs from the calling workflow`,
+      );
+    }
+
     if (uses && !uses.startsWith("./") && !uses.startsWith("docker://")) {
       const at = uses.lastIndexOf("@");
       const ref = at >= 0 ? uses.slice(at + 1) : "";

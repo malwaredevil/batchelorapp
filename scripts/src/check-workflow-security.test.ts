@@ -53,6 +53,24 @@ assert.equal(
   ).env.GHSA_IDS,
   "${{ steps.metadata.outputs.ghsa-id }}",
 );
+const workspaceSetup = YAML.parse(
+  fs.readFileSync(
+    path.resolve(
+      import.meta.dirname,
+      "../../.github/actions/setup-workspace/action.yml",
+    ),
+    "utf8",
+  ),
+);
+const workspaceNode = workspaceSetup.runs.steps.find(
+  (step: { uses?: string }) => step.uses?.startsWith("actions/setup-node@"),
+);
+assert.equal(workspaceNode.with["package-manager-cache"], false);
+assert.equal(
+  workspaceNode.with.cache,
+  "${{ vars.CI_PNPM_CACHE == 'true' && 'pnpm' || '' }}",
+  "cache quota exhaustion must not block installs or skip any actual tests",
+);
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "dependabot-context-"));
 try {

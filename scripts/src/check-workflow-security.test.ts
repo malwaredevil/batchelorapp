@@ -30,6 +30,11 @@ assert.deepEqual(autoMerge.on.workflow_run, {
   types: ["completed"],
 });
 assert.match(autoMerge.jobs["auto-merge"].if, /conclusion == 'success'/);
+assert.match(
+  autoMerge.jobs["auto-merge"].if,
+  /workflow_run\.actor\.login == 'dependabot\[bot\]'/,
+  "keep the prior bot-trigger-only boundary; hand-edited update PRs need manual review",
+);
 const metadata = autoMerge.jobs["auto-merge"].steps.find(
   (step: { id?: string }) => step.id === "metadata",
 );

@@ -3,7 +3,7 @@ name: Test Dependabot auto-merge logic
 # Runs whenever dependabot-auto-merge.yml itself changes so any edit to the
 # inline policy is automatically re-validated.  Can also be triggered manually.
 #
-# DESIGN NOTE: dependabot-auto-merge.yml uses pull_request_target, which the
+# DESIGN NOTE: dependabot-auto-merge.yml uses privileged workflow_run, which the
 # repository security policy forbids from checking out code.  All decision
 # logic therefore lives inline in that workflow's "Decide and auto-merge" step.
 # This test workflow checks out the repo (safe on a normal pull_request),
@@ -89,7 +89,7 @@ jobs:
             rm -f /tmp/gh-calls.log
 
             # Run the production script; GH_TOKEN and PR_NUMBER are mocked.
-            GH_TOKEN="mock" PR_NUMBER="999" bash /tmp/production-decision.sh
+            GH_TOKEN="mock" PR_NUMBER="999" HEAD_SHA="abc123" GITHUB_REPOSITORY="test/repo" bash /tmp/production-decision.sh
 
             if grep -q "pr merge" /tmp/gh-calls.log 2>/dev/null; then
               MERGED=true
@@ -98,6 +98,10 @@ jobs:
             fi
 
             if [ "$MERGED" = "$expect_merge" ]; then
+              if [ "$MERGED" = true ] && ! grep -q -- "--match-head-commit abc123" /tmp/gh-calls.log; then
+                echo "✗ $label — merge must be bound to the checked head"
+                exit 1
+              fi
               echo "✓ $label"
             else
               echo "✗ $label — expected merge=$expect_merge, got merge=$MERGED"

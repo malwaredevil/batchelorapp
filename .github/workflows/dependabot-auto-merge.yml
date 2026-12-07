@@ -1,7 +1,9 @@
 name: Dependabot auto-merge
 
 on:
-  pull_request_target:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
 
 # Minimal permissions for this workflow: contents + pull-requests write are
 # needed for the auto-merge step. fetch-metadata reads from the event payload
@@ -14,21 +16,70 @@ jobs:
   auto-merge:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    if: github.actor == 'dependabot[bot]'
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     steps:
+      # workflow_run executes this trusted default-branch workflow, not PR code.
+      # Hydrate fetch-metadata's PR payload from GitHub's API; never download
+      # artifacts, check out a branch, or execute anything from the triggering run.
+      - name: Resolve verified PR context
+        id: context
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+
+          with open(os.environ["GITHUB_EVENT_PATH"]) as source:
+              payload = json.load(source)
+          run = payload["workflow_run"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          sha = run["head_sha"]
+          prs = json.loads(subprocess.check_output(
+              ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/commits/{sha}/pulls"]
+          ))
+          matches = [
+              pr for page in prs for pr in page
+              if pr["state"] == "open" and not pr["draft"]
+              and pr["user"]["login"] == "dependabot[bot]"
+              and pr["base"]["ref"] == "main"
+              and pr["base"]["repo"]["full_name"] == repo
+              and pr["head"]["repo"] is not None
+              and pr["head"]["repo"]["full_name"] == repo
+              and pr["head"]["sha"] == sha
+          ]
+          if len(matches) != 1:
+              print("No unique current same-repository Dependabot PR; nothing to merge.")
+              raise SystemExit(0)
+          pr = matches[0]
+          # Default GITHUB_* variables cannot be overridden through step env.
+          # Add the API-verified PR to this runner's payload for fetch-metadata;
+          # preserve the original workflow_run evidence.
+          payload["pull_request"] = pr
+          with open(os.environ["GITHUB_EVENT_PATH"], "w") as output:
+              json.dump(payload, output)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"number={pr['number']}\nsha={sha}\n")
+          PY
+
       - uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3
+        if: steps.context.outputs.number != ''
         id: metadata
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      # NOTE: This workflow uses pull_request_target and therefore MUST NOT
-      # check out repository code (the security policy enforces this).  All
+      # NOTE: This privileged workflow MUST NOT check out repository code.
+      # fetch-metadata still verifies the original Dependabot commit signature. All
       # decision logic lives inline below so it can be extracted and tested
       # by .github/workflows/test-dependabot-auto-merge.yml without checkout.
       - name: Decide and auto-merge
+        if: steps.context.outputs.number != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ steps.context.outputs.number }}
+          HEAD_SHA: ${{ steps.context.outputs.sha }}
           ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
           UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
           DEPENDENCY_NAMES: ${{ steps.metadata.outputs.dependency-names }}
@@ -56,7 +107,7 @@ jobs:
               echo "Advisory $GHSA severity: $SEVERITY"
               if [ "$SEVERITY" = "high" ] || [ "$SEVERITY" = "critical" ]; then
                 echo "Auto-merging PR #$PR_NUMBER for $SEVERITY advisory $GHSA"
-                gh pr merge --auto --squash --repo "$GITHUB_REPOSITORY" "$PR_NUMBER"
+                gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" --repo "$GITHUB_REPOSITORY" "$PR_NUMBER"
                 exit 0
               fi
             done
@@ -81,7 +132,7 @@ jobs:
               exit 0
             fi
             echo "Auto-merging GitHub Actions $UPDATE_TYPE bump for PR #$PR_NUMBER"
-            gh pr merge --auto --squash --repo "$GITHUB_REPOSITORY" "$PR_NUMBER"
+            gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" --repo "$GITHUB_REPOSITORY" "$PR_NUMBER"
             exit 0
           fi
 
@@ -90,7 +141,7 @@ jobs:
           # changes.
           if [ "$UPDATE_TYPE" = "version-update:semver-patch" ] && [ "$PACKAGE_COUNT" -eq 1 ]; then
             echo "Auto-merging single-package patch bump for PR #$PR_NUMBER"
-            gh pr merge --auto --squash --repo "$GITHUB_REPOSITORY" "$PR_NUMBER"
+            gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" --repo "$GITHUB_REPOSITORY" "$PR_NUMBER"
             exit 0
           fi
 

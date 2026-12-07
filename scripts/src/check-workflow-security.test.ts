@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import YAML from "yaml";
 import {
   inspectWorkflow,
@@ -86,18 +86,22 @@ try {
       JSON.stringify({ workflow_run: { head_sha: sha } }),
     );
     fs.writeFileSync(output, "");
-    const result = spawnSync("python3", ["-c", python], {
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        PATH: `${temp}:${process.env.PATH}`,
-        GITHUB_EVENT_PATH: event,
-        GITHUB_REPOSITORY: repo,
-        RUNNER_TEMP: temp,
-        GITHUB_OUTPUT: output,
-        MOCK_PRS: JSON.stringify([[], prs]),
+    const result: SpawnSyncReturns<string> = spawnSync(
+      "python3",
+      ["-c", python],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: `${temp}:${process.env.PATH}`,
+          GITHUB_EVENT_PATH: event,
+          GITHUB_REPOSITORY: repo,
+          RUNNER_TEMP: temp,
+          GITHUB_OUTPUT: output,
+          MOCK_PRS: JSON.stringify([[], prs]),
+        },
       },
-    });
+    );
     assert.equal(result.status, 0, `${label}: ${result.stderr}`);
     assert.equal(
       fs.readFileSync(output, "utf8").includes("number=42"),

@@ -62,7 +62,10 @@ export function inspectWorkflow(
     return errors;
   }
 
-  const privileged = eventEnabled(workflow, "pull_request_target");
+  const privilegedEvent = ["pull_request_target", "workflow_run"].find(
+    (event) => eventEnabled(workflow, event),
+  );
+  const privileged = Boolean(privilegedEvent);
 
   for (const [jobName, jobValue] of Object.entries(jobs)) {
     const job = asRecord(jobValue);
@@ -111,7 +114,7 @@ export function inspectWorkflow(
         }
         if (privileged) {
           errors.push(
-            `${location}: pull_request_target workflows may not check out repository code`,
+            `${location}: ${privilegedEvent} workflows may not check out repository code`,
           );
         }
       }
@@ -122,7 +125,7 @@ export function inspectWorkflow(
         PRIVILEGED_CODE_EXECUTION.test(step.run)
       ) {
         errors.push(
-          `${location}: pull_request_target workflow may not fetch or execute repository code`,
+          `${location}: ${privilegedEvent} workflow may not fetch or execute repository code`,
         );
       }
     }
@@ -173,6 +176,13 @@ export function inspectActionFile(source: string, label: string): string[] {
     if (!step) continue;
     const location = `${label}: step ${index + 1}`;
     const uses = typeof step.uses === "string" ? step.uses : "";
+
+    const expressions = JSON.stringify(step).match(/\$\{\{.*?\}\}/g) ?? [];
+    if (expressions.some((expression) => /\bvars\s*[.[]/.test(expression))) {
+      errors.push(
+        `${location}: repository vars are unavailable in composite actions; pass them as inputs from the calling workflow`,
+      );
+    }
 
     if (uses && !uses.startsWith("./") && !uses.startsWith("docker://")) {
       const at = uses.lastIndexOf("@");

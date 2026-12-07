@@ -22,7 +22,11 @@ runs:
     - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
       with:
         node-version: 24
-        cache: "pnpm"
+        # Cache restoration can hang when GitHub's account egress quota is
+        # exhausted. It is only an optimization, never a prerequisite for CI.
+        # Leave both explicit and automatic caching disabled; installs and all
+        # validation still run normally from the frozen lockfile.
+        package-manager-cache: false
 
     - run: pnpm install --frozen-lockfile
       shell: bash

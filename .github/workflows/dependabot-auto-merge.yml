@@ -1,7 +1,9 @@
 name: Dependabot auto-merge
 
 on:
-  pull_request_target:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
 
 # Minimal permissions for this workflow: contents + pull-requests write are
 # needed for the auto-merge step. fetch-metadata reads from the event payload
@@ -14,25 +16,96 @@ jobs:
   auto-merge:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    if: github.actor == 'dependabot[bot]'
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     steps:
-      - uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3
-        id: metadata
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          node-version: 24
 
-      # NOTE: This workflow uses pull_request_target and therefore MUST NOT
-      # check out repository code (the security policy enforces this).  All
+      # workflow_run executes this trusted default-branch workflow, not PR code.
+      # Hydrate fetch-metadata's PR payload from GitHub's API; never download
+      # artifacts, check out a branch, or execute anything from the triggering run.
+      - name: Resolve verified PR context and metadata
+        id: metadata
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          METADATA_REV: 25dd0e34f4fe68f24cc83900b1fe3fe149efef98
+          METADATA_SHA256: 7cf88d82c817c921f8b6f95c1ba139ed0f7b7f822d789e11688013212be2c763
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess, urllib.request
+
+          with open(os.environ["GITHUB_EVENT_PATH"]) as source:
+              payload = json.load(source)
+          run = payload["workflow_run"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          sha = run["head_sha"]
+          prs = json.loads(subprocess.check_output(
+              ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/commits/{sha}/pulls"]
+          ))
+          matches = [
+              pr for page in prs for pr in page
+              if pr["state"] == "open" and not pr["draft"]
+              and pr["user"]["login"] == "dependabot[bot]"
+              and pr["base"]["ref"] == "main"
+              and pr["base"]["repo"]["full_name"] == repo
+              and pr["head"]["repo"] is not None
+              and pr["head"]["repo"]["full_name"] == repo
+              and pr["head"]["sha"] == sha
+          ]
+          if len(matches) != 1:
+              print("No unique current same-repository Dependabot PR; nothing to merge.")
+              raise SystemExit(0)
+          pr = matches[0]
+          # The runner rewrites its event file before every step. Hydrate a
+          # private copy and consume it in THIS step, not a later action.
+          payload["pull_request"] = pr
+          event_path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "dependabot-pr-event.json"
+          event_path.write_text(json.dumps(payload))
+          revision = os.environ["METADATA_REV"]
+          url = f"https://raw.githubusercontent.com/dependabot/fetch-metadata/{revision}/dist/index.js"
+          with urllib.request.urlopen(url, timeout=30) as response:
+              bundle = response.read()
+          if hashlib.sha256(bundle).hexdigest() != os.environ["METADATA_SHA256"]:
+              raise RuntimeError("Pinned metadata bundle integrity check failed")
+          bundle_path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "dependabot-metadata.cjs"
+          bundle_path.write_bytes(bundle)
+          # These are child-process inputs, not ignored workflow env overrides.
+          # Retain the upstream bot-author and signed-commit verification.
+          child_env = dict(os.environ)
+          child_env.update({
+              "GITHUB_EVENT_PATH": str(event_path),
+              "INPUT_GITHUB-TOKEN": os.environ["GH_TOKEN"],
+              "INPUT_SKIP-COMMIT-VERIFICATION": "false",
+              "INPUT_SKIP-VERIFICATION": "false",
+              # Alert lookup needs broader access than GITHUB_TOKEN provides.
+              # Security-only minor/major eligibility stays manual/fail-closed.
+              "INPUT_ALERT-LOOKUP": "",
+              "INPUT_COMPAT-LOOKUP": "",
+          })
+          subprocess.run(["node", str(bundle_path)], env=child_env, check=True)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"number={pr['number']}\nsha={sha}\n")
+          PY
+
+      # NOTE: This privileged workflow MUST NOT check out repository code.
+      # fetch-metadata still verifies the original Dependabot commit signature. All
       # decision logic lives inline below so it can be extracted and tested
       # by .github/workflows/test-dependabot-auto-merge.yml without checkout.
       - name: Decide and auto-merge
+        if: steps.metadata.outputs.number != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ steps.metadata.outputs.number }}
+          HEAD_SHA: ${{ steps.metadata.outputs.sha }}
           ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
           UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
           DEPENDENCY_NAMES: ${{ steps.metadata.outputs.dependency-names }}
-          GHSA_IDS: ${{ steps.metadata.outputs.ghsa-ids }}
+          GHSA_IDS: ${{ steps.metadata.outputs.ghsa-id }}
         run: |
           set -euo pipefail
           echo "Ecosystem:    $ECOSYSTEM"
@@ -41,7 +114,9 @@ jobs:
           echo "GHSA IDs:     ${GHSA_IDS:-<none>}"
 
           # ------------------------------------------------------------------
-          # 1. High/critical security advisory → auto-merge regardless of type
+          # 1. High/critical advisory, if verified lookup data is available.
+          # Current least-privilege configuration leaves lookup disabled;
+          # security-only minor/major exceptions therefore require manual review.
           # ------------------------------------------------------------------
           if [ -n "${GHSA_IDS:-}" ]; then
             FOUND_VALID=false
@@ -56,7 +131,7 @@ jobs:
               echo "Advisory $GHSA severity: $SEVERITY"
               if [ "$SEVERITY" = "high" ] || [ "$SEVERITY" = "critical" ]; then
                 echo "Auto-merging PR #$PR_NUMBER for $SEVERITY advisory $GHSA"
-                gh pr merge --auto --squash --repo "$GITHUB_REPOSITORY" "$PR_NUMBER"
+                gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" --repo "$GITHUB_REPOSITORY" "$PR_NUMBER"
                 exit 0
               fi
             done
@@ -81,7 +156,7 @@ jobs:
               exit 0
             fi
             echo "Auto-merging GitHub Actions $UPDATE_TYPE bump for PR #$PR_NUMBER"
-            gh pr merge --auto --squash --repo "$GITHUB_REPOSITORY" "$PR_NUMBER"
+            gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" --repo "$GITHUB_REPOSITORY" "$PR_NUMBER"
             exit 0
           fi
 
@@ -90,7 +165,7 @@ jobs:
           # changes.
           if [ "$UPDATE_TYPE" = "version-update:semver-patch" ] && [ "$PACKAGE_COUNT" -eq 1 ]; then
             echo "Auto-merging single-package patch bump for PR #$PR_NUMBER"
-            gh pr merge --auto --squash --repo "$GITHUB_REPOSITORY" "$PR_NUMBER"
+            gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" --repo "$GITHUB_REPOSITORY" "$PR_NUMBER"
             exit 0
           fi
 

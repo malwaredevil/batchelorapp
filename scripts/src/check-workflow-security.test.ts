@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { createHash } from "node:crypto";
 import YAML from "yaml";
 import {
   inspectWorkflow,
@@ -20,7 +21,7 @@ const autoMergeSource = fs.readFileSync(
 );
 const autoMerge = YAML.parse(autoMergeSource);
 const resolver = autoMerge.jobs["auto-merge"].steps.find(
-  (step: { name?: string }) => step.name === "Resolve verified PR context",
+  (step: { id?: string }) => step.id === "metadata",
 ).run as string;
 const python = resolver.match(/python3 - <<'PY'\n([\s\S]+)\nPY\s*$/)?.[1];
 assert.ok(python, "test the production context resolver, not a copy");
@@ -32,12 +33,48 @@ assert.match(autoMerge.jobs["auto-merge"].if, /conclusion == 'success'/);
 const metadata = autoMerge.jobs["auto-merge"].steps.find(
   (step: { id?: string }) => step.id === "metadata",
 );
-assert.ok(metadata.uses.startsWith("dependabot/fetch-metadata@"));
-assert.equal(metadata.with["skip-verification"], undefined);
-assert.equal(metadata.with["skip-commit-verification"], undefined);
+assert.equal(
+  metadata.env.METADATA_REV,
+  "25dd0e34f4fe68f24cc83900b1fe3fe149efef98",
+);
+assert.equal(
+  metadata.env.METADATA_SHA256,
+  "7cf88d82c817c921f8b6f95c1ba139ed0f7b7f822d789e11688013212be2c763",
+);
+assert.ok(!metadata.env.GITHUB_EVENT_PATH);
+assert.equal(
+  autoMerge.jobs["auto-merge"].steps.find(
+    (step: { name?: string }) => step.name === "Decide and auto-merge",
+  ).env.GHSA_IDS,
+  "${{ steps.metadata.outputs.ghsa-id }}",
+);
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "dependabot-context-"));
 try {
+  // Model an action consumer that reads its payload at startup. A resolver that
+  // merely edits the runner-owned event for a later step cannot pass this test.
+  const consumer = `
+    const fs = require("node:fs");
+    const assert = require("node:assert/strict");
+    const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+    assert.equal(event.pull_request.user.login, "dependabot[bot]");
+    assert.ok(event.workflow_run);
+    assert.equal(process.env["INPUT_SKIP-COMMIT-VERIFICATION"], "false");
+    assert.equal(process.env["INPUT_SKIP-VERIFICATION"], "false");
+    assert.ok(process.env["INPUT_GITHUB-TOKEN"]);
+    assert.equal(process.env["INPUT_ALERT-LOOKUP"], "");
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, "dependency-names=test-package\\n");
+  `;
+  const consumerPath = path.join(temp, "consumer.cjs");
+  fs.writeFileSync(consumerPath, consumer);
+  const consumerHash = createHash("sha256").update(consumer).digest("hex");
+  const wrapper = `
+import io, os, sys, urllib.request
+from unittest.mock import patch
+bundle = open(os.environ["MOCK_BUNDLE"], "rb").read()
+with patch.object(urllib.request, "urlopen", return_value=io.BytesIO(bundle)):
+    exec(sys.argv[1])
+`;
   fs.writeFileSync(
     path.join(temp, "gh"),
     '#!/usr/bin/env python3\nimport os\nprint(os.environ["MOCK_PRS"])\n',
@@ -53,8 +90,9 @@ try {
     base: { ref: "main", repo: { full_name: repo } },
     head: { sha, repo: { full_name: repo } },
   };
-  const cases: [string, object[], boolean][] = [
+  const cases: [string, object[], boolean, boolean?][] = [
     ["current bot PR", [pr], true],
+    ["tampered bundle", [pr], false, true],
     ["no matching PRs", [], false],
     ["closed", [{ ...pr, state: "closed" }], false],
     ["draft", [{ ...pr, draft: true }], false],
@@ -78,7 +116,7 @@ try {
     ],
     ["ambiguous", [pr, { ...pr, number: 43 }], false],
   ];
-  for (const [label, prs, qualifies] of cases) {
+  for (const [label, prs, qualifies, tampered] of cases) {
     const event = path.join(temp, "event.json");
     const output = path.join(temp, "output");
     fs.writeFileSync(
@@ -88,7 +126,7 @@ try {
     fs.writeFileSync(output, "");
     const result: SpawnSyncReturns<string> = spawnSync(
       "python3",
-      ["-c", python],
+      ["-c", wrapper, python],
       {
         encoding: "utf8",
         env: {
@@ -99,21 +137,34 @@ try {
           RUNNER_TEMP: temp,
           GITHUB_OUTPUT: output,
           MOCK_PRS: JSON.stringify([[], prs]),
+          MOCK_BUNDLE: consumerPath,
+          METADATA_REV: metadata.env.METADATA_REV,
+          METADATA_SHA256: tampered ? "0".repeat(64) : consumerHash,
+          GH_TOKEN: "test-token",
         },
       },
     );
-    assert.equal(result.status, 0, `${label}: ${result.stderr}`);
+    assert.equal(result.status, tampered ? 1 : 0, `${label}: ${result.stderr}`);
+    if (tampered) assert.match(result.stderr, /integrity check failed/);
     assert.equal(
       fs.readFileSync(output, "utf8").includes("number=42"),
       qualifies,
       label,
     );
     if (qualifies) {
-      assert.deepEqual(JSON.parse(fs.readFileSync(event, "utf8")), {
-        workflow_run: { head_sha: sha },
-        pull_request: pr,
-      });
+      assert.ok(
+        fs
+          .readFileSync(output, "utf8")
+          .includes("dependency-names=test-package"),
+      );
     }
+    assert.deepEqual(
+      JSON.parse(fs.readFileSync(event, "utf8")),
+      {
+        workflow_run: { head_sha: sha },
+      },
+      "do not depend on mutating the runner-owned event between steps",
+    );
   }
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });

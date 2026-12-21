@@ -1092,8 +1092,8 @@ export const STATEMENTS: string[] = [
   // elaine_settings above which is per-user (enabled/confirmation mode).
   `CREATE TABLE IF NOT EXISTS elaine_global_config (
     id                  INTEGER PRIMARY KEY DEFAULT 1,
-    chat_model          TEXT NOT NULL DEFAULT 'google/gemini-2.5-flash',
-    subagent_model      TEXT NOT NULL DEFAULT 'z-ai/glm-5.2',
+    chat_model          TEXT NOT NULL DEFAULT 'google/gemini-3.8-flash',
+    subagent_model      TEXT NOT NULL DEFAULT 'z-ai/glm-5.3',
     request_timeout_ms  INTEGER NOT NULL DEFAULT 12000,
     max_response_tokens INTEGER NOT NULL DEFAULT 700,
     extra_models        JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -1180,6 +1180,61 @@ export const STATEMENTS: string[] = [
    FROM upgraded
    WHERE config.id = upgraded.id
      AND config.extra_models IS DISTINCT FROM upgraded.models`,
+
+  // December 2026 model refresh: replace retired google/gemini-2.5-flash
+  // (404 on OpenRouter) and outdated defaults on rows predating approval.
+  // Preserves updated_at so later owner edits/rollbacks remain authoritative.
+  `WITH refreshed AS (
+     SELECT id,
+       CASE
+         WHEN chat_model = 'google/gemini-2.5-flash'
+         THEN 'google/gemini-3.8-flash'
+         ELSE chat_model
+       END AS next_chat_model,
+       CASE
+         WHEN subagent_model = 'z-ai/glm-5.2'
+         THEN 'z-ai/glm-5.3'
+         ELSE subagent_model
+       END AS next_subagent_model,
+       extra_models
+       || COALESCE((
+         SELECT jsonb_object_agg(role, new_model)
+         FROM (VALUES
+           ('openAIReasoning', 'gpt-6.2-astra', 'gpt-6.3-astra'),
+           ('expertPanelAlt', 'openai/gpt-6-astra', 'openai/gpt-6.3-astra'),
+           ('restrictedTextModel', 'openai/gpt-5.1', 'openai/gpt-6.2-sol'),
+           ('fusionJudge', 'z-ai/glm-5.2', 'z-ai/glm-5.3')
+         ) AS model_refresh(role, old_model, new_model)
+         WHERE extra_models->>role = old_model
+       ), '{}'::jsonb)
+       || CASE
+         WHEN jsonb_typeof(extra_models->'fusionModels') = 'array'
+           AND extra_models->'fusionModels' @> '["openai/gpt-5.1"]'::jsonb
+         THEN jsonb_build_object('fusionModels', (
+           SELECT jsonb_agg(
+             CASE WHEN model = '"openai/gpt-5.1"'::jsonb
+               THEN '"openai/gpt-6.2-sol"'::jsonb ELSE model END
+             ORDER BY ordinal
+           )
+           FROM jsonb_array_elements(extra_models->'fusionModels')
+             WITH ORDINALITY AS panel(model, ordinal)
+         ))
+         ELSE '{}'::jsonb
+       END AS models
+     FROM elaine_global_config
+     WHERE id = 1 AND updated_at < TIMESTAMPTZ '2026-12-22T00:00:00Z'
+   )
+   UPDATE elaine_global_config AS config
+   SET chat_model = refreshed.next_chat_model,
+       subagent_model = refreshed.next_subagent_model,
+       extra_models = refreshed.models
+   FROM refreshed
+   WHERE config.id = refreshed.id
+     AND (
+       config.chat_model IS DISTINCT FROM refreshed.next_chat_model
+       OR config.subagent_model IS DISTINCT FROM refreshed.next_subagent_model
+       OR config.extra_models IS DISTINCT FROM refreshed.models
+     )`,
 
   // ── Hub webmail Gmail connections ────────────────────────────────────────────
   // Separate from travels_gmail_connections — uses https://mail.google.com/

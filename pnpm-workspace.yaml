@@ -36,7 +36,7 @@ catalog:
   tailwind-merge: ^3.3.1
   tailwindcss: ^4.1.14
   tsx: ^4.21.0
-  vite: 7.3.7
+  vite: 7.3.8
   vite-plugin-pwa: ^1.3.0
   wouter: ^3.3.5
   zod: 4.6.6
@@ -79,7 +79,7 @@ overrides:
   "@tailwindcss/oxide>@tailwindcss/oxide-win32-x64-msvc": "-"
   drizzle-orm: 0.45.2
   esbuild: 0.28.1
-  vite: 7.3.7 # GHSA-587h-7wmj-h5pm: also cover non-catalog and transitive Vite consumers.
+  vite: 7.3.8 # GHSA-587h-7wmj-h5pm, GHSA-p4f5-76q4-ffq7: also cover non-catalog and transitive Vite consumers.
   uuid: ">=11.1.1" # GHSA/Dependabot: missing buffer bounds check in v3/v5/v6 when buf is provided; forces exceljs's transitive uuid dep to the patched version
   nanoid: "^3.3.17" # GHSA-2v37-7h3g-55p8/CVE-2026-67213: custom generators loop indefinitely when size is zero; patched 3.3.17. Pinned to the 3.x range (not >=) — an unbounded range let pnpm resolve postcss's transitive dep up to nanoid 5.x, an unverified major bump
   "esbuild>@esbuild/aix-ppc64": "-"
@@ -116,6 +116,8 @@ overrides:
   # regression tests exercise the real Workbox and FileList consumers.
   "glob@>=9 <14.0.2": "14.0.6" # GHSA-3g3m-2fjr-6pw4: stop traversal after abort.
   "minimatch@>=7 <11.0.10": "11.0.10" # Also fixes GHSA-3924-r96c-gp9w shared matcher-cache poisoning.
+  "exceljs>unzipper": "0.12.5" # GHSA-2756-j7rr-9464 (CVE-2026-59972): Zip Slip sibling-prefix bypass; also drops legacy fstream/rimraf/glob@7.
+  "archiver-utils>glob": "14.0.6" # GHSA-c6wh-w8c3-cv3g: eliminates legacy glob@7.2.3 under exceljs>archiver while preserving archiver@5 StreamBuf compatibility.
   terser: "5.51.3" # GHSA-6jpm-p5cq-9q44: respect includeSources:false in generated source maps.
   jake: ">=12.10.1 <13" # required by ejs; v12 uses filelist@^2, eliminating brace-expansion@^2 chain
   body-parser: "2.4.0" # Patched compressed-body teardown DoS; retain Express's major.
@@ -132,6 +134,7 @@ overrides:
   "lightningcss>lightningcss-win32-x64-msvc": "-"
   # Security overrides — each is bounded to the patched major so an unreviewed
   # new major can never be silently selected by a future lockfile regeneration.
+  unzipper: "0.12.5" # GHSA-2756-j7rr-9464 (CVE-2026-59972): Zip Slip via sibling-prefix path validation bypass; patched 0.12.5; forces exceljs's transitive unzipper dep
   "@xmldom/xmldom": ">=0.8.15 <0.9" # GHSA-6gmq-8vp8-gcm6: namespace-confusion issue; patched 0.8.15; mammoth expects ^0.8
   browserslist: ">=4.28.7 <5" # GHSA-c83g-rgw3-j3cx / GHSA-73wf-gq98-2v4g: arbitrary file read + poisoned-stats DoS; patched 4.28.7
   cross-spawn: "7.1.1" # Patched Windows command/argument injection; preserve ESLint's CommonJS-compatible major.
@@ -150,6 +153,8 @@ overrides:
   "mammoth>argparse": "-" # Library-only usage: prune the CLI-only dependency and its unpatched sprintf-js (GHSA-hp3w-g68c-fv3c).
   qs: "6.17.1" # Also closes GHSA-6pq8-jhm2-2vcw: hostile comma-array values must not crash serialization.
   proxy-addr: "2.0.8" # GHSA-jqcg-44mw-7w3h: IPv4-mapped IPv6 trust-subnet bypass.
+  "semver@^6": "6.3.2" # GHSA-rfgr-cjwv-66j6 (CVE-2026-137201): range-parsing ReDoS; retain parent's major.
+  "semver@^7": "7.8.6" # GHSA-rfgr-cjwv-66j6 (CVE-2026-137201): range-parsing ReDoS; retain parent's major.
   source-map-js: "1.2.2" # GHSA-68fv-2mgg-jv7q: indexed source-map offset DoS.
   "rollup>@rollup/rollup-android-arm-eabi": "-"
   "rollup>@rollup/rollup-android-arm64": "-"

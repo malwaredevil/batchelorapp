@@ -52,3 +52,39 @@ describe("supporting model rollout SQL guardrails", () => {
     );
   });
 });
+
+const refreshMigration = STATEMENTS.find((statement) =>
+  statement.includes("AS model_refresh(role, old_model, new_model)"),
+);
+
+describe("December 2026 model refresh SQL guardrails", () => {
+  it("replaces retired Gemini 2.5 Flash and outdated defaults while preserving updated_at", () => {
+    expect(refreshMigration).toBeDefined();
+    expect(refreshMigration).toContain(
+      "WHEN chat_model = 'google/gemini-2.5-flash'",
+    );
+    expect(refreshMigration).toContain("THEN 'google/gemini-3.8-flash'");
+    expect(refreshMigration).toContain(
+      "('openAIReasoning', 'gpt-6.2-astra', 'gpt-6.3-astra')",
+    );
+    expect(refreshMigration).toContain(
+      "('expertPanelAlt', 'openai/gpt-6-astra', 'openai/gpt-6.3-astra')",
+    );
+    expect(refreshMigration).toContain(
+      "('restrictedTextModel', 'openai/gpt-5.1', 'openai/gpt-6.2-sol')",
+    );
+    expect(refreshMigration).toContain(
+      "('fusionJudge', 'z-ai/glm-5.2', 'z-ai/glm-5.3')",
+    );
+    expect(refreshMigration).toContain(
+      `CASE WHEN model = '"openai/gpt-5.1"'::jsonb`,
+    );
+    expect(refreshMigration).toContain(
+      `THEN '"openai/gpt-6.2-sol"'::jsonb ELSE model END`,
+    );
+    expect(refreshMigration).toContain(
+      "WHERE id = 1 AND updated_at < TIMESTAMPTZ '2026-12-22T00:00:00Z'",
+    );
+    expect(refreshMigration).not.toContain("updated_at = NOW()");
+  });
+});

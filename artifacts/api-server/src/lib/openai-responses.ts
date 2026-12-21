@@ -437,13 +437,13 @@ export function createBaseParams(
   shortLookup = false,
 ): ResponseCreateParams {
   const model = resolveOpenAIResponsesModel(config, options.role);
-  // GPT-6.2 appends top-level instructions after input instead of prepending
-  // them. Put the initial policy in the reusable prefix. On a continuation,
-  // leave that prefix intact and supply current-turn instructions separately
-  // (Elaine's policy can include refreshed account and page context).
+  // GPT-6.2 and GPT-6.3 append top-level instructions after input instead of
+  // prepending them. Put the initial policy in the reusable prefix. On a
+  // continuation, leave that prefix intact and supply current-turn instructions
+  // separately (Elaine's policy can include refreshed account and page context).
   const prependPolicy =
     shortLookup ||
-    (/^gpt-6\.2(?:-|$)/.test(model) && !options.previousResponseId);
+    (/^gpt-6\.[23](?:-|$)/.test(model) && !options.previousResponseId);
   return {
     model,
     instructions: prependPolicy ? undefined : options.instructions,

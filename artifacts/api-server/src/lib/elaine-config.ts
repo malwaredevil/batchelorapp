@@ -183,16 +183,16 @@ export const DEFAULT_MODELS: ExtraModelsConfig = {
   smartVision: "google/gemini-3.8-flash",
   advisor: "anthropic/claude-opus-5.5",
   research: "perplexity/sonar",
-  expertPanelAlt: "openai/gpt-6-astra",
+  expertPanelAlt: "openai/gpt-6.3-astra",
   embedding: "openai/text-embedding-3-small",
-  openAIReasoning: "gpt-6.2-astra",
+  openAIReasoning: "gpt-6.3-astra",
   openAIBalanced: "gpt-6.2-sol",
   openAIFast: "gpt-6-luna",
-  restrictedTextModel: "openai/gpt-5.1",
+  restrictedTextModel: "openai/gpt-6.2-sol",
   rerank: "rerank-3",
   visualEmbed: "jina-clip-v2",
-  fusionModels: ["anthropic/claude-opus-5.5", "openai/gpt-5.1"],
-  fusionJudge: "z-ai/glm-5.2",
+  fusionModels: ["anthropic/claude-opus-5.5", "openai/gpt-6.2-sol"],
+  fusionJudge: "z-ai/glm-5.3",
 };
 
 export const DEFAULT_TIMEOUTS: TimeoutsConfig = {
@@ -246,8 +246,8 @@ export const DEFAULT_RUNTIME_BUDGET: RuntimeBudgetConfig = {
   maxElapsedMs: 240_000,
 };
 export const ELAINE_CONFIG_DEFAULTS: ElaineGlobalConfig = {
-  chatModel: "google/gemini-2.5-flash",
-  subagentModel: "z-ai/glm-5.2",
+  chatModel: "google/gemini-3.8-flash",
+  subagentModel: "z-ai/glm-5.3",
   requestTimeoutMs: 12_000,
   maxResponseTokens: 700,
   models: DEFAULT_MODELS,

@@ -28,17 +28,56 @@ ipv4Blocked.addSubnet("224.0.0.0", 4, "ipv4"); // multicast
 ipv4Blocked.addSubnet("240.0.0.0", 4, "ipv4"); // reserved + broadcast
 
 const ipv6Blocked = new net.BlockList();
-ipv6Blocked.addAddress("::", "ipv6"); // unspecified
-ipv6Blocked.addSubnet("::1", 128, "ipv6"); // loopback (catches all expanded forms)
-ipv6Blocked.addSubnet("::ffff:0:0", 96, "ipv6"); // IPv4-mapped
+ipv6Blocked.addSubnet("::", 96, "ipv6"); // unspecified (::), loopback (::1), and IPv4-compatible (::/96)
+ipv6Blocked.addSubnet("::ffff:0:0", 96, "ipv6"); // IPv4-mapped (hex and dotted forms)
+ipv6Blocked.addSubnet("::ffff:0:0:0", 96, "ipv6"); // IPv4-translated (RFC 2765)
+ipv6Blocked.addSubnet("64:ff9b::", 96, "ipv6"); // NAT64 well-known prefix (RFC 6052)
+ipv6Blocked.addSubnet("64:ff9b:1::", 48, "ipv6"); // NAT64 local-use prefix (RFC 8215)
+ipv6Blocked.addSubnet("100::", 64, "ipv6"); // discard-only (RFC 6666)
+ipv6Blocked.addSubnet("2001:db8::", 32, "ipv6"); // documentation (RFC 3849)
 ipv6Blocked.addSubnet("fc00::", 7, "ipv6"); // unique-local
 ipv6Blocked.addSubnet("fe80::", 10, "ipv6"); // link-local
 ipv6Blocked.addSubnet("ff00::", 8, "ipv6"); // multicast
 
-function isPrivateAddress(address: string, family: 4 | 6): boolean {
+export class SsrfBlockedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SsrfBlockedError";
+  }
+}
+
+export class FetchTooLargeError extends Error {
+  readonly maxBytes: number;
+  constructor(maxBytes: number) {
+    super(`Response exceeded maximum size of ${maxBytes} bytes`);
+    this.name = "FetchTooLargeError";
+    this.maxBytes = maxBytes;
+  }
+}
+
+export class FetchTimeoutError extends Error {
+  constructor(message = "Request timed out") {
+    super(message);
+    this.name = "FetchTimeoutError";
+  }
+}
+
+export class FetchHttpStatusError extends Error {
+  readonly statusCode: number;
+  constructor(statusCode: number) {
+    super(`HTTP ${statusCode}`);
+    this.name = "FetchHttpStatusError";
+    this.statusCode = statusCode;
+  }
+}
+
+export function isPrivateAddress(address: string, family?: 4 | 6): boolean {
+  const stripped = address.replace(/^\[|\]$/g, "");
+  const detected = family ?? (isIP(stripped) as 0 | 4 | 6);
+  if (detected !== 4 && detected !== 6) return true; // malformed address — block
   try {
-    if (family === 4) return ipv4Blocked.check(address, "ipv4");
-    return ipv6Blocked.check(address, "ipv6");
+    if (detected === 4) return ipv4Blocked.check(stripped, "ipv4");
+    return ipv6Blocked.check(stripped, "ipv6");
   } catch {
     return true; // malformed address — block
   }
@@ -95,10 +134,17 @@ function safeLookup(
       ? (addresses as LookupAddress[])
       : ([addresses] as unknown as LookupAddress[]);
 
+    if (list.length === 0) {
+      callback(new Error("DNS lookup returned no addresses"), "", 4);
+      return;
+    }
+
     for (const { address, family } of list) {
       if (isPrivateAddress(address, family as 4 | 6)) {
         callback(
-          new Error(`Blocked: ${address} is in a private/reserved range`),
+          new SsrfBlockedError(
+            `Blocked: ${address} is in a private/reserved range`,
+          ),
           "",
           4,
         );
@@ -121,15 +167,15 @@ export function assertSsrfSafe(url: URL): void {
   const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
 
   if (BLOCKED_HOSTNAMES.has(hostname) || hostname.endsWith(".local")) {
-    throw new Error("URL hostname is not allowed");
+    throw new SsrfBlockedError("URL hostname is not allowed");
   }
 
   const ipVersion = isIP(hostname);
   if (ipVersion === 4 && isPrivateAddress(hostname, 4)) {
-    throw new Error("URL resolves to a private address");
+    throw new SsrfBlockedError("URL resolves to a private address");
   }
   if (ipVersion === 6 && isPrivateAddress(hostname, 6)) {
-    throw new Error("URL resolves to a private address");
+    throw new SsrfBlockedError("URL resolves to a private address");
   }
 }
 
@@ -407,6 +453,7 @@ export async function fetchJsonSafe<T = unknown>(
 
 /** True if an error thrown by fetchPageText represents an SSRF/policy block. */
 export function isSafeFetchBlockedError(err: unknown): boolean {
+  if (err instanceof SsrfBlockedError) return true;
   const msg = err instanceof Error ? err.message : String(err);
   return (
     msg.includes("private") ||
@@ -578,4 +625,214 @@ export async function fetchHtmlSafe(
 /** True if an error thrown by fetchHtmlSafe represents an SSRF/policy block. */
 export function isSafeFetchHtmlError(err: unknown): boolean {
   return isSafeFetchBlockedError(err);
+}
+
+export interface FetchTextSafeOptions {
+  headers?: Record<string, string>;
+  timeoutMs?: number;
+  maxBytes?: number;
+  maxRedirects?: number;
+}
+
+export interface FetchTextSafeResult {
+  body: string;
+  finalUrl: URL;
+  statusCode: number;
+}
+
+type FetchTextOnceOutcome =
+  | { kind: "ok"; statusCode: number; body: string }
+  | { kind: "redirect"; statusCode: number; location: string | null };
+
+function fetchTextOnce(
+  parsed: URL,
+  headers: Record<string, string>,
+  remainingMs: number,
+  maxBytes: number,
+): Promise<FetchTextOnceOutcome> {
+  return new Promise<FetchTextOnceOutcome>((resolve, reject) => {
+    const mod = parsed.protocol === "https:" ? https : http;
+    const port = parsed.port
+      ? Number(parsed.port)
+      : parsed.protocol === "https:"
+        ? 443
+        : 80;
+    const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
+
+    let settled = false;
+    let activeRes: http.IncomingMessage | null = null;
+    let req: http.ClientRequest | null = null;
+
+    const finishResolve = (outcome: FetchTextOnceOutcome) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadlineTimer);
+      resolve(outcome);
+    };
+
+    const finishReject = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadlineTimer);
+      reject(err);
+    };
+
+    const deadlineTimer = setTimeout(() => {
+      activeRes?.destroy();
+      req?.destroy();
+      finishReject(new FetchTimeoutError());
+    }, remainingMs);
+
+    const reqOptions: https.RequestOptions = {
+      hostname,
+      port,
+      path: parsed.pathname + parsed.search,
+      method: "GET",
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (compatible; BatchelorApp/1.0; +https://app.batchelor.app)",
+        ...headers,
+      },
+      lookup: safeLookup,
+      timeout: remainingMs,
+    };
+
+    req = mod.request(reqOptions, (res) => {
+      activeRes = res;
+      const statusCode = res.statusCode ?? 0;
+
+      if ([301, 302, 303, 307, 308].includes(statusCode)) {
+        const location =
+          typeof res.headers.location === "string"
+            ? res.headers.location
+            : null;
+        res.destroy();
+        finishResolve({ kind: "redirect", statusCode, location });
+        return;
+      }
+
+      if (statusCode < 200 || statusCode >= 300) {
+        res.destroy();
+        finishReject(new FetchHttpStatusError(statusCode));
+        return;
+      }
+
+      const rawContentLength = res.headers["content-length"];
+      if (typeof rawContentLength === "string") {
+        const declaredBytes = Number.parseInt(rawContentLength, 10);
+        if (Number.isFinite(declaredBytes) && declaredBytes > maxBytes) {
+          res.destroy();
+          req?.destroy();
+          finishReject(new FetchTooLargeError(maxBytes));
+          return;
+        }
+      }
+
+      const chunks: Buffer[] = [];
+      let totalBytes = 0;
+      let ended = false;
+
+      res.on("data", (chunk: Buffer | string) => {
+        if (settled) return;
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        totalBytes += buf.length;
+        if (totalBytes > maxBytes) {
+          chunks.length = 0;
+          res.destroy();
+          req?.destroy();
+          finishReject(new FetchTooLargeError(maxBytes));
+          return;
+        }
+        chunks.push(buf);
+      });
+
+      res.on("end", () => {
+        ended = true;
+        const body = Buffer.concat(chunks, totalBytes).toString("utf8");
+        finishResolve({ kind: "ok", statusCode, body });
+      });
+
+      res.on("close", () => {
+        if (!ended && !settled) {
+          finishReject(new Error("Upstream connection closed prematurely"));
+        }
+      });
+
+      res.on("error", (err) => {
+        finishReject(err);
+      });
+    });
+
+    req.on("timeout", () => {
+      activeRes?.destroy();
+      req?.destroy();
+      finishReject(new FetchTimeoutError());
+    });
+    req.on("error", (err) => {
+      finishReject(err);
+    });
+    req.end();
+  });
+}
+
+/**
+ * Fetches a text response (such as an RSS/Atom feed) with full SSRF protection,
+ * manual redirect re-validation, a streaming byte ceiling, and a single
+ * wall-clock deadline enforced through complete body consumption.
+ */
+export async function fetchTextSafe(
+  initialUrl: string | URL,
+  options: FetchTextSafeOptions = {},
+): Promise<FetchTextSafeResult> {
+  const timeoutMs = options.timeoutMs ?? FETCH_ABSOLUTE_TIMEOUT_MS;
+  const maxBytes = options.maxBytes ?? MAX_BODY_BYTES;
+  const maxRedirects = options.maxRedirects ?? MAX_REDIRECTS;
+  const deadlineTs = Date.now() + timeoutMs;
+
+  let currentUrl = initialUrl instanceof URL ? initialUrl : new URL(initialUrl);
+
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    if (!["http:", "https:"].includes(currentUrl.protocol)) {
+      throw new Error("Only http/https URLs are allowed");
+    }
+
+    assertSsrfSafe(currentUrl);
+
+    const remainingMs = deadlineTs - Date.now();
+    if (remainingMs <= 0) {
+      throw new FetchTimeoutError();
+    }
+
+    const outcome = await fetchTextOnce(
+      currentUrl,
+      options.headers ?? {},
+      remainingMs,
+      maxBytes,
+    );
+
+    if (outcome.kind === "ok") {
+      return {
+        body: outcome.body,
+        finalUrl: currentUrl,
+        statusCode: outcome.statusCode,
+      };
+    }
+
+    if (!outcome.location) {
+      throw new FetchHttpStatusError(outcome.statusCode);
+    }
+    if (hop === maxRedirects) {
+      throw new Error("Too many redirects");
+    }
+
+    let nextUrl: URL;
+    try {
+      nextUrl = new URL(outcome.location, currentUrl);
+    } catch {
+      throw new Error("Invalid redirect target");
+    }
+    currentUrl = nextUrl;
+  }
+
+  throw new Error("Too many redirects");
 }

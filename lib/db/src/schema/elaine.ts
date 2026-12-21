@@ -375,8 +375,8 @@ export type InsertElaineCodeTask = typeof elaineCodeTasks.$inferInsert;
 // requires a migration or breaks on a partially-populated row.
 export const elaineGlobalConfig = pgTable("elaine_global_config", {
   id: integer("id").primaryKey().default(1),
-  chatModel: text("chat_model").notNull().default("google/gemini-2.5-flash"),
-  subagentModel: text("subagent_model").notNull().default("z-ai/glm-5.2"),
+  chatModel: text("chat_model").notNull().default("google/gemini-3.8-flash"),
+  subagentModel: text("subagent_model").notNull().default("z-ai/glm-5.3"),
   requestTimeoutMs: integer("request_timeout_ms").notNull().default(12000),
   maxResponseTokens: integer("max_response_tokens").notNull().default(700),
   // Every other OpenRouter/Voyage/Jina model slot used anywhere in the app

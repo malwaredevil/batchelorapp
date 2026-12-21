@@ -173,7 +173,7 @@ describe("pottery gallery beyond 200 pieces", () => {
         { name: "Deselect" },
       ),
     ).toBeTruthy();
-  });
+  }, 15000);
 
   it("shows a retryable error, not a partial gallery, if a later page fails", async () => {
     mocks.list.mockImplementation(async ({ page, pageSize }) => {

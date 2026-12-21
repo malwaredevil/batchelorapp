@@ -176,7 +176,8 @@ export async function buildFullWhiteMaskDataUrl(
 }
 
 /**
- * Run OpenAI gpt-image-2 inpainting to remove creases from a fabric image.
+ * Run OpenAI gpt-image-2.6-sunburst inpainting to remove creases from a fabric
+ * image (direct successor to deprecated gpt-image-2 for precision edits).
  * Returns the result as a base64 data URL, cropped and resized back to the
  * original image dimensions.
  */
@@ -203,7 +204,7 @@ export async function removeCreasesFromBuffer(
   });
 
   const response = await client.images.edit({
-    model: "gpt-image-2",
+    model: "gpt-image-2.6-sunburst",
     image: await toFile(resizedImg, "image.png", { type: "image/png" }),
     mask: await toFile(openaiMask, "mask.png", { type: "image/png" }),
     prompt: prompt ?? DEFAULT_INPAINT_PROMPT,

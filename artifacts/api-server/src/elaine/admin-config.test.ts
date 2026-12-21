@@ -55,8 +55,8 @@ vi.mock("../lib/logger", () => ({
 
 function dbRow(overrides: Partial<Record<string, unknown>> = {}) {
   return {
-    chatModel: "google/gemini-2.5-flash",
-    subagentModel: "z-ai/glm-5.2",
+    chatModel: "google/gemini-3.8-flash",
+    subagentModel: "z-ai/glm-5.3",
     requestTimeoutMs: 12_000,
     maxResponseTokens: 700,
     extraModels: {},
@@ -115,8 +115,8 @@ describe("resetElaineGlobalConfigToDefaults", () => {
     // consumes a select.
     selectQueue.push([
       dbRow({
-        chatModel: "google/gemini-2.5-flash",
-        subagentModel: "z-ai/glm-5.2",
+        chatModel: "google/gemini-3.8-flash",
+        subagentModel: "z-ai/glm-5.3",
       }),
     ]);
 

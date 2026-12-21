@@ -9,11 +9,14 @@ import {
   TextRun,
 } from "docx";
 import { extractDocumentText } from "./document-parsing";
+import { generateXlsx } from "./document-generation";
 
 vi.mock("pdf-parse", () => ({ default: vi.fn() }));
 
 const DOCX =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const XLSX =
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 describe("Word extraction with Mammoth's CLI-only dependency removed", () => {
   it("extracts Unicode, formatted runs, paragraphs and table cells", async () => {
@@ -62,5 +65,25 @@ describe("Word extraction with Mammoth's CLI-only dependency removed", () => {
     expect(
       await extractDocumentText(Buffer.from("not a ZIP"), DOCX),
     ).toBeUndefined();
+  });
+});
+
+describe("Spreadsheet generation and extraction with patched ExcelJS deps", () => {
+  it("round-trips generated XLSX worksheets through extractDocumentText", async () => {
+    const buffer = await generateXlsx({
+      sheetName: "Inventory",
+      table: {
+        headers: ["Piece", "Quantity"],
+        rows: [
+          ["Blue Bowl", 3],
+          ["Tea Cup", 6],
+        ],
+      },
+    });
+    const text = await extractDocumentText(buffer, XLSX);
+    expect(text).toContain("Sheet: Inventory");
+    expect(text).toContain("Piece, Quantity");
+    expect(text).toContain("Blue Bowl, 3");
+    expect(text).toContain("Tea Cup, 6");
   });
 });

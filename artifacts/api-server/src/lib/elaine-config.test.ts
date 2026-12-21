@@ -58,29 +58,29 @@ beforeEach(() => {
 });
 
 describe("getElaineGlobalConfig", () => {
-  it("uses GPT-6.2 for direct reasoning and balanced roles without changing voice or embeddings", async () => {
+  it("uses current GPT-6.3/6.2, Gemini 3.8 Flash, Claude Opus 5.5, and GLM 5.3 defaults without changing embeddings", async () => {
     selectQueue.push([]);
     const { DEFAULT_MODELS, ELAINE_CONFIG_DEFAULTS } =
       await import("./elaine-config");
 
-    expect(ELAINE_CONFIG_DEFAULTS.chatModel).toBe("google/gemini-2.5-flash");
-    expect(ELAINE_CONFIG_DEFAULTS.subagentModel).toBe("z-ai/glm-5.2");
-    expect(DEFAULT_MODELS.openAIReasoning).toBe("gpt-6.2-astra");
-    expect(DEFAULT_MODELS.expertPanelAlt).toBe("openai/gpt-6-astra");
+    expect(ELAINE_CONFIG_DEFAULTS.chatModel).toBe("google/gemini-3.8-flash");
+    expect(ELAINE_CONFIG_DEFAULTS.subagentModel).toBe("z-ai/glm-5.3");
+    expect(DEFAULT_MODELS.openAIReasoning).toBe("gpt-6.3-astra");
+    expect(DEFAULT_MODELS.expertPanelAlt).toBe("openai/gpt-6.3-astra");
     expect(DEFAULT_MODELS.openAIBalanced).toBe("gpt-6.2-sol");
     expect(DEFAULT_MODELS.openAIFast).toBe("gpt-6-luna");
-    expect(DEFAULT_MODELS.restrictedTextModel).toBe("openai/gpt-5.1");
+    expect(DEFAULT_MODELS.restrictedTextModel).toBe("openai/gpt-6.2-sol");
     expect(DEFAULT_MODELS.fastVision).toBe("google/gemini-3.8-flash");
     expect(DEFAULT_MODELS.smartVision).toBe("google/gemini-3.8-flash");
     expect(DEFAULT_MODELS.advisor).toBe("anthropic/claude-opus-5.5");
-    expect(DEFAULT_MODELS.fusionJudge).toBe("z-ai/glm-5.2");
+    expect(DEFAULT_MODELS.fusionJudge).toBe("z-ai/glm-5.3");
     expect(DEFAULT_MODELS.research).toBe("perplexity/sonar");
     expect(DEFAULT_MODELS.embedding).toBe("openai/text-embedding-3-small");
     expect(DEFAULT_MODELS.visualEmbed).toBe("jina-clip-v2");
     expect(DEFAULT_MODELS.rerank).toBe("rerank-3");
     expect(DEFAULT_MODELS.fusionModels).toEqual([
       "anthropic/claude-opus-5.5",
-      "openai/gpt-5.1",
+      "openai/gpt-6.2-sol",
     ]);
   });
 

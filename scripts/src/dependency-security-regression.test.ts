@@ -225,3 +225,41 @@ test("Mammoth remains library-only with its vulnerable CLI dependency pruned", (
     assert.doesNotMatch(String(command), /(?:^|\s)mammoth(?:\s|$)/);
   }
 });
+
+test("ExcelJS resolves patched unzipper and archiver/glob and round-trips streaming XLSX", async () => {
+  const excelRequire = createRequire(apiRequire.resolve("exceljs"));
+  const archiverRequire = createRequire(excelRequire.resolve("archiver"));
+  const archiverUtilsRequire = createRequire(
+    archiverRequire.resolve("archiver-utils"),
+  );
+  assert.equal(excelRequire("unzipper/package.json").version, "0.12.5");
+  assert.equal(archiverUtilsRequire("glob/package.json").version, "14.0.6");
+
+  const ExcelJS = apiRequire("exceljs");
+  const directory = mkdtempSync(join(tmpdir(), "batchelor-exceljs-"));
+  const xlsxPath = join(directory, "sample.xlsx");
+  try {
+    const writer = new ExcelJS.stream.xlsx.WorkbookWriter({
+      filename: xlsxPath,
+      useSharedStrings: true,
+    });
+    const sheet = writer.addWorksheet("Items");
+    sheet.addRow(["Item", "Qty"]).commit();
+    sheet.addRow(["Bowl", 2]).commit();
+    await writer.commit();
+
+    const rows: unknown[][] = [];
+    const reader = new ExcelJS.stream.xlsx.WorkbookReader(xlsxPath, {});
+    for await (const worksheet of reader) {
+      for await (const row of worksheet) {
+        rows.push((row.values as unknown[]).slice(1));
+      }
+    }
+    assert.deepEqual(rows, [
+      ["Item", "Qty"],
+      ["Bowl", 2],
+    ]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

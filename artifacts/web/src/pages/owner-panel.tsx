@@ -2596,7 +2596,7 @@ function AiLabContent() {
                     </div>
 
                     <LabResultPanel
-                      label="OpenAI gpt-image-2"
+                      label="OpenAI gpt-image-2.6-sunburst"
                       loading={openaiRemoving}
                       result={openaiResult}
                       saveDisabled={!selectedFabric}
@@ -2607,7 +2607,10 @@ function AiLabContent() {
                       }}
                       onZoom={() => {
                         if (openaiResult?.dataUrl)
-                          openZoom(openaiResult.dataUrl, "OpenAI gpt-image-2");
+                          openZoom(
+                            openaiResult.dataUrl,
+                            "OpenAI gpt-image-2.6-sunburst",
+                          );
                       }}
                     />
                   </div>
@@ -2957,7 +2960,7 @@ function BatchLabContent({
                   </div>
 
                   <LabResultPanel
-                    label="OpenAI gpt-image-2"
+                    label="OpenAI gpt-image-2.6-sunburst"
                     loading={r.status === "running" && !r.openaiResult}
                     result={r.openaiResult}
                     saveStatus={r.saveStatus["openai"]}

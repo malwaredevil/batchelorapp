@@ -67,7 +67,7 @@
     "@types/multer": "^2.3.0",
     "@types/node": "catalog:",
     "@types/pdf-parse": "^1.1.4",
-    "@types/pdfkit": "^0.17.6",
+    "@types/pdfkit": "^0.17.7",
     "@types/supertest": "^7.2.1",
     "@types/web-push": "^3.6.4",
     "cross-env": "catalog:",

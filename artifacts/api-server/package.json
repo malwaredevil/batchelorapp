@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@neplex/vectorizer": "^0.1.0",
-    "@opentelemetry/instrumentation": "^0.220.0",
+    "@opentelemetry/instrumentation": "^0.303.0",
     "@sentry/node": "^10.64.0",
     "@supabase/supabase-js": "^2.121.0",
     "@workspace/ai-actions": "workspace:*",

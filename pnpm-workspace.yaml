@@ -149,9 +149,10 @@ overrides:
   linkify-it: ">=5.0.2 <6" # GHSA: ReDoS; patched 5.0.2; parent expects ^5
   markdown-it: "14.3.3" # GHSA-gfr2-rv44-r23c: patched multiline link-reference DoS; retain typedoc's major.
   postcss: ">=8.5.23 <9" # GHSA-fxqj-rqcc-2cmp (CVE-2026-69153): incomplete fix of prior sourceMappingURL path-traversal GHSA; patched 8.5.23; parent expects ^8
-  "@tailwindcss/typography>postcss-selector-parser": "7.1.6" # GHSA-rj75-hqrm-r3gf; verified typography selector compatibility in regression tests.
+  "@tailwindcss/typography>postcss-selector-parser": "7.1.8" # GHSA-rj75-hqrm-r3gf and Dependabot #125; typography selector compatibility covered by regression tests.
   "mammoth>argparse": "-" # Library-only usage: prune the CLI-only dependency and its unpatched sprintf-js (GHSA-hp3w-g68c-fv3c).
   qs: "6.17.1" # Also closes GHSA-6pq8-jhm2-2vcw: hostile comma-array values must not crash serialization.
+  "parse5@^8": "8.1.1" # GHSA-wp8c-jm64-5g84: parser crash on consecutive low surrogates; retain jsdom's major.
   proxy-addr: "2.0.8" # GHSA-jqcg-44mw-7w3h: IPv4-mapped IPv6 trust-subnet bypass.
   "semver@^6": "6.3.2" # GHSA-rfgr-cjwv-66j6 (CVE-2026-137201): range-parsing ReDoS; retain parent's major.
   "semver@^7": "7.8.6" # GHSA-rfgr-cjwv-66j6 (CVE-2026-137201): range-parsing ReDoS; retain parent's major.

@@ -37,7 +37,7 @@ export const aiGenerationRuns = pgTable(
     toolSchemaVersion: integer("tool_schema_version").notNull().default(1),
     inputArtifactHashes: jsonb("input_artifact_hashes")
       .notNull()
-      .$type<string[]>()
+      .$type<[] | { sha256: string | string[] }>()
       .default([]),
     status: text("status").notNull().default("pending"),
     errorCode: text("error_code"),

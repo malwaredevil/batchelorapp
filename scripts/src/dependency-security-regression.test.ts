@@ -180,7 +180,7 @@ test("real form resolvers return field errors rather than throwing Zod 4 failure
 test("typography resolves the patched selector parser", () => {
   assert.equal(
     typographyRequire("postcss-selector-parser/package.json").version,
-    "7.1.6",
+    "7.1.8",
   );
 });
 

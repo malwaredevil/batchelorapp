@@ -33,6 +33,10 @@ const AddQuiltSchema = z.object({
 });
 type AddQuiltFields = z.infer<typeof AddQuiltSchema>;
 
+// A blank optional number input must be omitted, not parsed as NaN or 0.
+const emptyAsUndefined = (value: unknown) =>
+  value === "" || value == null ? undefined : Number(value);
+
 export default function AddQuilt() {
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
@@ -211,7 +215,7 @@ export default function AddQuilt() {
               step="0.5"
               placeholder="e.g. 60"
               className="mt-1.5"
-              {...register("sizeWidth", { valueAsNumber: true })}
+              {...register("sizeWidth", { setValueAs: emptyAsUndefined })}
             />
             {errors.sizeWidth && (
               <p className="mt-1 text-xs text-destructive">
@@ -227,7 +231,7 @@ export default function AddQuilt() {
               step="0.5"
               placeholder="e.g. 72"
               className="mt-1.5"
-              {...register("sizeHeight", { valueAsNumber: true })}
+              {...register("sizeHeight", { setValueAs: emptyAsUndefined })}
             />
             {errors.sizeHeight && (
               <p className="mt-1 text-xs text-destructive">

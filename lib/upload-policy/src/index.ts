@@ -53,8 +53,7 @@ export const LARGE_ATTACHMENT_UPLOAD: UploadPolicy = {
 };
 
 export type UploadPolicyResult =
-  | { ok: true }
-  | { ok: false; reason: "size" | "type"; message: string };
+  { ok: true } | { ok: false; reason: "size" | "type"; message: string };
 
 export function formatUploadSize(bytes: number): string {
   const megabytes = bytes / (1024 * 1024);

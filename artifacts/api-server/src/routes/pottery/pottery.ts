@@ -168,8 +168,7 @@ const protectedPhotoUpload: import("express").RequestHandler = (
   ])(req, res, (error) => {
     if (error) return next(error);
     const files = req.files as
-      | Record<string, Express.Multer.File[]>
-      | undefined;
+      Record<string, Express.Multer.File[]> | undefined;
     req.file = files?.image?.[0];
     next();
   });

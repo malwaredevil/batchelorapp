@@ -64,8 +64,7 @@ describe("permanent purge safety invariants", () => {
 // ---------------------------------------------------------------------------
 
 type CallLogEntry =
-  | { kind: "update"; data: Record<string, unknown> }
-  | { kind: "delete" };
+  { kind: "update"; data: Record<string, unknown> } | { kind: "delete" };
 
 const { dbMock, supabaseMock, callLog, selectQueue } = vi.hoisted(() => {
   const callLog: CallLogEntry[] = [];

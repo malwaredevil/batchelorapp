@@ -496,11 +496,7 @@ export function callsConfigured(): boolean {
 // ---------------------------------------------------------------------------
 
 export type CallOutcome =
-  | "answered"
-  | "voicemail"
-  | "no-answer"
-  | "error"
-  | "pending";
+  "answered" | "voicemail" | "no-answer" | "error" | "pending";
 
 /**
  * Poll AgentPhone GET /v1/calls/{callId} until a terminal status is reached

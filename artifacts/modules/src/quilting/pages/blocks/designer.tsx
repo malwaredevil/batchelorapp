@@ -2603,11 +2603,7 @@ export default function BlockDesigner() {
   );
   // Floating panel windows in the right column
   type PanelId =
-    | "tiled-preview"
-    | "palette"
-    | "custom-color"
-    | "fabrics"
-    | "categories";
+    "tiled-preview" | "palette" | "custom-color" | "fabrics" | "categories";
   interface PanelWin {
     id: PanelId;
     title: string;

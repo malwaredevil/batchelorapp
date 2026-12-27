@@ -736,28 +736,26 @@ export default function Collection() {
           items={compareMode.selectedIds
             .map((id) => items.find((i) => i.id === id))
             .filter((i): i is (typeof items)[number] => Boolean(i))
-            .map(
-              (item): CompareItem => ({
-                id: item.id,
-                name: item.name,
-                imageUrl: item.imageUrl,
-                href: `/ornaments/ornament/${item.id}`,
-                fields: [
-                  { label: "Brand", value: item.brand },
-                  { label: "Year", value: item.year },
-                  { label: "Series", value: item.seriesOrCollection },
-                  {
-                    label: "Book value",
-                    value:
-                      item.bookValue != null
-                        ? `$${item.bookValue.toFixed(0)}`
-                        : undefined,
-                  },
-                ],
-                colors: item.dominantColors ?? [],
-                colorToHex,
-              }),
-            )}
+            .map((item): CompareItem => ({
+              id: item.id,
+              name: item.name,
+              imageUrl: item.imageUrl,
+              href: `/ornaments/ornament/${item.id}`,
+              fields: [
+                { label: "Brand", value: item.brand },
+                { label: "Year", value: item.year },
+                { label: "Series", value: item.seriesOrCollection },
+                {
+                  label: "Book value",
+                  value:
+                    item.bookValue != null
+                      ? `$${item.bookValue.toFixed(0)}`
+                      : undefined,
+                },
+              ],
+              colors: item.dominantColors ?? [],
+              colorToHex,
+            }))}
           onClose={() => {
             setShowCompareModal(false);
             compareMode.exit();

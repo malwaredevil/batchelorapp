@@ -859,12 +859,10 @@ export function messagesToResponseInput(
     content: string;
   }>,
 ): ResponseInput {
-  return messages.map(
-    (message): EasyInputMessage => ({
-      type: "message",
-      role: message.role,
-      content: message.content,
-      ...(message.role === "assistant" ? { phase: "final_answer" } : {}),
-    }),
-  );
+  return messages.map((message): EasyInputMessage => ({
+    type: "message",
+    role: message.role,
+    content: message.content,
+    ...(message.role === "assistant" ? { phase: "final_answer" } : {}),
+  }));
 }

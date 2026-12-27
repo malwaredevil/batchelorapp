@@ -40,13 +40,11 @@ export function stripTextMarkup(
     let nameEnd = nameStart;
     while (nameEnd < i) {
       const code = text.charCodeAt(nameEnd);
-      if (
-        !(
-          (code >= 65 && code <= 90) ||
-          (code >= 97 && code <= 122) ||
-          (code >= 48 && code <= 57)
-        )
-      )
+      if (!(
+        (code >= 65 && code <= 90) ||
+        (code >= 97 && code <= 122) ||
+        (code >= 48 && code <= 57)
+      ))
         break;
       nameEnd++;
     }

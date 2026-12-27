@@ -176,11 +176,7 @@ type CameraFacing = "environment" | "user";
  * previous session's camera track yet).
  */
 type CameraErrorKind =
-  | "denied"
-  | "busy"
-  | "not-found"
-  | "unsupported"
-  | "other";
+  "denied" | "busy" | "not-found" | "unsupported" | "other";
 
 interface CameraError {
   kind: CameraErrorKind;

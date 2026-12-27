@@ -6,9 +6,7 @@ export interface ElaineReplanToolSelection {
   toolName: string;
   replacesStepIds: string[];
   reason:
-    | "unattempted_required_lookup"
-    | "current_web_fallback"
-    | "bounded_retry";
+    "unattempted_required_lookup" | "current_web_fallback" | "bounded_retry";
 }
 
 export interface ElaineSatisfiedFallbackAdjustment {

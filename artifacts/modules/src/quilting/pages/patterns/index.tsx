@@ -659,21 +659,19 @@ export default function Patterns() {
           items={compareMode.selectedIds
             .map((id) => patterns.find((p) => p.id === id))
             .filter((p): p is PatternSummary => Boolean(p))
-            .map(
-              (pattern): CompareItem => ({
-                id: pattern.id,
-                name: pattern.name,
-                imageUrl: pattern.imageUrl,
-                href: `/quilting/patterns/${pattern.id}`,
-                fields: [
-                  { label: "Designer", value: pattern.designer },
-                  { label: "Difficulty", value: pattern.difficulty },
-                  { label: "Block size", value: pattern.blockSize },
-                ],
-                colors: pattern.dominantColors ?? [],
-                colorToHex,
-              }),
-            )}
+            .map((pattern): CompareItem => ({
+              id: pattern.id,
+              name: pattern.name,
+              imageUrl: pattern.imageUrl,
+              href: `/quilting/patterns/${pattern.id}`,
+              fields: [
+                { label: "Designer", value: pattern.designer },
+                { label: "Difficulty", value: pattern.difficulty },
+                { label: "Block size", value: pattern.blockSize },
+              ],
+              colors: pattern.dominantColors ?? [],
+              colorToHex,
+            }))}
           onClose={() => {
             setShowCompareModal(false);
             compareMode.exit();

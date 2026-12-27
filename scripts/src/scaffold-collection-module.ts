@@ -62,12 +62,7 @@ const ROOT =
 // ---------------------------------------------------------------------------
 
 type FieldType =
-  | "string"
-  | "number"
-  | "decimal"
-  | "boolean"
-  | "date"
-  | "string[]";
+  "string" | "number" | "decimal" | "boolean" | "date" | "string[]";
 
 interface FieldSpec {
   name: string; // camelCase identifier

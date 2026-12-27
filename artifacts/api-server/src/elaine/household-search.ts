@@ -19,12 +19,7 @@ import {
 } from "@workspace/db";
 
 export type SearchDomain =
-  | "trips"
-  | "pottery"
-  | "ornaments"
-  | "fabrics"
-  | "patterns"
-  | "quilts";
+  "trips" | "pottery" | "ornaments" | "fabrics" | "patterns" | "quilts";
 
 export async function searchHouseholdData(
   query: string,

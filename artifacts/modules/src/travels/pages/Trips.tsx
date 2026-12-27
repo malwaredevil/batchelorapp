@@ -984,8 +984,7 @@ export default function Trips() {
   const search = useSearch();
   const searchParams = new URLSearchParams(search);
   const initialStatus = (searchParams.get("status") ?? "all") as
-    | TripStatus
-    | "all";
+    TripStatus | "all";
   const initialYear = searchParams.get("year");
   const initialDestination = searchParams.get("destination");
   const { data: trips = [], isLoading } = useListTrips();

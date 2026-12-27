@@ -68,11 +68,7 @@ const FILES = {
 };
 
 export type Domain =
-  | "pottery"
-  | "quilting"
-  | "ornaments"
-  | "travels"
-  | "universal";
+  "pottery" | "quilting" | "ornaments" | "travels" | "universal";
 
 export interface DomainConfig {
   /**

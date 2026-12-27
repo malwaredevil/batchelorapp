@@ -227,8 +227,7 @@ export async function sendSms(
 
 const SMS_STATUS_CACHE_MS = 30_000;
 let statusCache:
-  | { expiresAt: number; statuses: Map<string, string> }
-  | undefined;
+  { expiresAt: number; statuses: Map<string, string> } | undefined;
 const SMS_PROVIDER_STATUSES = new Set([
   "accepted",
   "queued",

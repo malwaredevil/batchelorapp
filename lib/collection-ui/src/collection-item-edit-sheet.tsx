@@ -7,12 +7,7 @@ import { QuickEditSheetFrame } from "./quick-edit-sheet";
 // ---------------------------------------------------------------------------
 
 export type CollectionEditFieldType =
-  | "string"
-  | "number"
-  | "decimal"
-  | "boolean"
-  | "date"
-  | "string[]";
+  "string" | "number" | "decimal" | "boolean" | "date" | "string[]";
 
 export interface CollectionEditField {
   key: string;
@@ -26,11 +21,7 @@ export interface CollectionEditCategory {
 }
 
 export type CollectionEditFieldValue =
-  | string
-  | number
-  | boolean
-  | string[]
-  | null;
+  string | number | boolean | string[] | null;
 
 export interface CollectionItemEditSheetSavePayload {
   name: string;

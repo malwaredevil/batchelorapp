@@ -264,8 +264,7 @@ try {
     });
     const ok = res.status === 0;
     let result:
-      | { deleted: string[]; sqlText: string; callCount: number }
-      | undefined;
+      { deleted: string[]; sqlText: string; callCount: number } | undefined;
     try {
       result = JSON.parse(res.stdout.trim());
     } catch {

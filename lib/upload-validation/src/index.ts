@@ -16,10 +16,7 @@ export type SupportedOfficeMimeType =
  * here but stored raw (same treatment as PDF) — see attachments/upload.ts.
  */
 export type SupportedDocMimeType =
-  | SupportedMimeType
-  | "application/pdf"
-  | "image/gif"
-  | SupportedOfficeMimeType;
+  SupportedMimeType | "application/pdf" | "image/gif" | SupportedOfficeMimeType;
 
 /**
  * Maximum file size for standard photo uploads (pottery, quilting, ornaments).

@@ -15,3 +15,4 @@ export { useMessengerNewMessageDetector } from "./useMessengerNewMessageDetector
 export type { NewMessageEvent } from "./useMessengerNewMessageDetector";
 export { MessengerToastContainer } from "./MessengerToast";
 export type { MessengerToastItem } from "./MessengerToast";
+export { placeReactionPicker } from "./ReactionEmojiPicker";

@@ -13,28 +13,6 @@ updates:
     # not reopen update PRs right after one is merged.
     cooldown:
       default-days: 7
-    # Deliberately held: newer minor/major releases need planned migration work.
-    # React stays pinned; orval 8.55 rewrites generated validation; the newer
-    # instrumentation package conflicts with the installed @opentelemetry/api.
-    ignore:
-      - dependency-name: "react"
-        update-types:
-          ["version-update:semver-minor", "version-update:semver-major"]
-      - dependency-name: "react-dom"
-        update-types:
-          ["version-update:semver-minor", "version-update:semver-major"]
-      - dependency-name: "@types/react"
-        update-types:
-          ["version-update:semver-minor", "version-update:semver-major"]
-      - dependency-name: "@types/react-dom"
-        update-types:
-          ["version-update:semver-minor", "version-update:semver-major"]
-      - dependency-name: "orval"
-        update-types:
-          ["version-update:semver-minor", "version-update:semver-major"]
-      - dependency-name: "@opentelemetry/instrumentation"
-        update-types:
-          ["version-update:semver-minor", "version-update:semver-major"]
     groups:
       patch-updates:
         update-types:

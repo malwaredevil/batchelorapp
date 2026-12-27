@@ -12,7 +12,7 @@ allowBuilds:
 autoInstallPeers: false
 
 catalog:
-  "@hookform/resolvers": 7.0.8
+  "@hookform/resolvers": 7.0.29
   vitest: "4.1.12"
   "@replit/connectors-sdk": "0.4.1"
   "@replit/vite-plugin-cartographer": ^0.6.1
@@ -28,7 +28,7 @@ catalog:
   clsx: ^2.1.1
   cross-env: ^7.0.3
   drizzle-orm: ^0.45.4
-  fast-xml-parser: 5.12.1
+  fast-xml-parser: 5.12.2
   framer-motion: ^12.23.24
   lucide-react: ^0.545.0
   react: 19.1.0

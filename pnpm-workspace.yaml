@@ -18,7 +18,7 @@ catalog:
   "@replit/vite-plugin-cartographer": ^0.5.21
   "@replit/vite-plugin-dev-banner": ^0.1.1
   "@replit/vite-plugin-runtime-error-modal": ^0.0.6
-  "@tailwindcss/vite": ^4.1.14
+  "@tailwindcss/vite": ^4.3.5
   "@tanstack/react-query": ^5.90.21
   "@types/node": ^25.3.3
   "@types/react": ^19.2.0
@@ -27,19 +27,19 @@ catalog:
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
   cross-env: ^7.0.3
-  drizzle-orm: ^0.45.2
+  drizzle-orm: ^0.45.4
   fast-xml-parser: 5.12.1
   framer-motion: ^12.23.24
   lucide-react: ^0.545.0
   react: 19.1.0
   react-dom: 19.1.0
   tailwind-merge: ^3.3.1
-  tailwindcss: ^4.1.14
+  tailwindcss: ^4.3.5
   tsx: ^4.21.0
   vite: 7.3.8
   vite-plugin-pwa: ^1.3.0
   wouter: ^3.3.5
-  zod: 4.6.6
+  zod: 4.6.7
 
 minimumReleaseAge: 1440
 
@@ -77,8 +77,8 @@ overrides:
   "@tailwindcss/oxide>@tailwindcss/oxide-linux-x64-musl": "-"
   "@tailwindcss/oxide>@tailwindcss/oxide-win32-arm64-msvc": "-"
   "@tailwindcss/oxide>@tailwindcss/oxide-win32-x64-msvc": "-"
-  drizzle-orm: 0.45.2
-  esbuild: 0.28.1
+  drizzle-orm: 0.45.4
+  esbuild: 0.28.2
   vite: 7.3.8 # GHSA-587h-7wmj-h5pm, GHSA-p4f5-76q4-ffq7: also cover non-catalog and transitive Vite consumers.
   uuid: ">=11.1.1" # GHSA/Dependabot: missing buffer bounds check in v3/v5/v6 when buf is provided; forces exceljs's transitive uuid dep to the patched version
   nanoid: "^3.3.17" # GHSA-2v37-7h3g-55p8/CVE-2026-67213: custom generators loop indefinitely when size is zero; patched 3.3.17. Pinned to the 3.x range (not >=) — an unbounded range let pnpm resolve postcss's transitive dep up to nanoid 5.x, an unverified major bump
@@ -143,7 +143,7 @@ overrides:
   fast-uri: "3.1.9" # Patched URI scheme and host canonicalization.
   "undici@^7": "7.30.1" # Patched EventSource/SRI/content-encoding handling; preserve jsdom's major.
   "undici@^8": "8.12.2" # Same fixes, preserving the API server's major.
-  "zod@^4": "4.6.6" # Constrained collection memory exhaustion.
+  "zod@^4": "4.6.7" # Constrained collection memory exhaustion.
   serialize-javascript: "7.1.3" # Patched serialized function closing-script escaping; preserve major.
   ip-address: "10.7.4" # Also closes GHSA-rxp7-6hxx-x8q5 IPv6 zone parsing ReDoS; retain express-rate-limit's major.
   linkify-it: ">=5.0.2 <6" # GHSA: ReDoS; patched 5.0.2; parent expects ^5

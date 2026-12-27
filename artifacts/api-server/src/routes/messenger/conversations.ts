@@ -29,6 +29,7 @@ import {
 import OpenAI from "openai";
 import { runMessengerElaineTurn } from "../../elaine";
 import { getSignedUrls } from "../../lib/messenger/storage";
+import { isParticipant } from "./membership";
 import { logger } from "../../lib/logger";
 import { fanOutPushNotifications } from "./push";
 
@@ -47,21 +48,6 @@ async function getParticipantConvIds(userId: number): Promise<number[]> {
     .from(messengerConversationParticipants)
     .where(eq(messengerConversationParticipants.userId, userId));
   return rows.map((r) => r.conversationId);
-}
-
-/** Return true if userId is a participant of convId. */
-async function isParticipant(convId: number, userId: number): Promise<boolean> {
-  const rows = await db
-    .select({ id: messengerConversationParticipants.id })
-    .from(messengerConversationParticipants)
-    .where(
-      and(
-        eq(messengerConversationParticipants.conversationId, convId),
-        eq(messengerConversationParticipants.userId, userId),
-      ),
-    )
-    .limit(1);
-  return rows.length > 0;
 }
 
 /** Fetch participants for a conversation as {id, displayName} array. */

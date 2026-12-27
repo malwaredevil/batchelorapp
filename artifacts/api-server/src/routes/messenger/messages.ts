@@ -8,6 +8,7 @@ import {
   EditMessageBody,
 } from "@workspace/api-zod";
 import { logger } from "../../lib/logger";
+import { isParticipant } from "./membership";
 
 const router: IRouter = Router();
 
@@ -33,6 +34,10 @@ router.post("/messages/:id/read", async (req, res) => {
   }
 
   const { conversationId } = msg[0];
+  if (!(await isParticipant(conversationId, req.session?.userId as number))) {
+    res.status(403).json({ error: "Not a participant" });
+    return;
+  }
 
   const result = await db
     .update(messengerMessages)
@@ -174,6 +179,20 @@ router.post("/messages/:id/reactions", async (req, res) => {
   }
 
   const userId = req.session?.userId as number;
+
+  const msg = await db
+    .select({ conversationId: messengerMessages.conversationId })
+    .from(messengerMessages)
+    .where(eq(messengerMessages.id, msgId))
+    .limit(1);
+  if (!msg[0]) {
+    res.status(404).json({ error: "Message not found" });
+    return;
+  }
+  if (!(await isParticipant(msg[0].conversationId, userId))) {
+    res.status(403).json({ error: "Not a participant" });
+    return;
+  }
 
   await db
     .insert(messengerReactions)

@@ -16,6 +16,7 @@
  *   await finalizeGenerationRun(runId, "success", durationMs);
  */
 
+import { createHash } from "node:crypto";
 import { pool } from "@workspace/db";
 import { logger } from "./logger";
 
@@ -49,7 +50,8 @@ export interface StartGenerationRunInput {
   model: string;
   modelProviderRunId?: string;
   promptTemplateId?: string;
-  inputArtifactHashes?: string[];
+  /** Raw artifact content; only its SHA-256 digests are ever stored. */
+  inputArtifacts?: string[];
 }
 
 export interface FieldCandidateInput {
@@ -59,6 +61,15 @@ export interface FieldCandidateInput {
   confidenceMethod?: ConfidenceMethod;
   authorityClass?: AuthorityClass;
   sourceReferences?: Record<string, unknown>[];
+}
+
+/** Reduces artifact content to digests so it never reaches the database. */
+function summarizeArtifacts(artifacts: string[] = []) {
+  if (artifacts.length === 0) return [];
+  const digests = artifacts.map((artifact) =>
+    createHash("sha256").update(artifact).digest("hex"),
+  );
+  return { sha256: digests.length === 1 ? digests[0] : digests };
 }
 
 export async function startGenerationRun(
@@ -84,7 +95,7 @@ export async function startGenerationRun(
         input.model,
         input.modelProviderRunId ?? null,
         input.promptTemplateId ?? null,
-        JSON.stringify(input.inputArtifactHashes ?? []),
+        JSON.stringify(summarizeArtifacts(input.inputArtifacts)),
       ],
     );
     return result.rows[0].id;

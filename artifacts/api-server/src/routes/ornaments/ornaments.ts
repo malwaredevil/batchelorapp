@@ -1546,7 +1546,7 @@ async function runItemAppraisal(id: number): Promise<void> {
       userId: item.userId ?? undefined,
       model: models.fastVision,
       promptTemplateId: "ornament-appraisal-v1",
-      inputArtifactHashes: dataUrls,
+      inputArtifacts: dataUrls,
     },
     async () => ({
       appraisal: await appraiseOrnamentImage(dataUrls, {

@@ -202,7 +202,7 @@ async function executeRecognition(
       userId: options.userId,
       model: models.fastVision,
       promptTemplateId: ORNAMENT_RECOGNITION_PROMPT_VERSION,
-      inputArtifactHashes: photos.map((photo) => photo.dataUrl),
+      inputArtifacts: photos.map((photo) => photo.dataUrl),
     },
     () =>
       analyzeOrnamentImage(

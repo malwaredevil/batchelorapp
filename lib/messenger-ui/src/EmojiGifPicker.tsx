@@ -192,7 +192,7 @@ export function EmojiGifPicker({
           width="100%"
           height={360}
           previewConfig={{ showPreview: false }}
-          searchPlaceHolder="Search emoji"
+          searchPlaceholder="Search emoji"
           lazyLoadEmojis
         />
       ) : (

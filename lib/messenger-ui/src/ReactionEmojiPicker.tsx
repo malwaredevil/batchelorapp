@@ -105,7 +105,7 @@ export function ReactionEmojiPicker({
         width="100%"
         height={placement?.height ?? DESIRED_HEIGHT}
         previewConfig={{ showPreview: false }}
-        searchPlaceHolder="Search emoji"
+        searchPlaceholder="Search emoji"
         lazyLoadEmojis
       />
     </div>

@@ -143,7 +143,7 @@ test("every Zod consumer uses the patched major and compatible entry points", ()
     const localRequire = createRequire(
       new URL(`../../${workspace}/package.json`, import.meta.url),
     );
-    assert.equal(localRequire("zod/package.json").version, "4.6.6", workspace);
+    assert.equal(localRequire("zod/package.json").version, "4.6.7", workspace);
     const { z } = localRequire("zod");
     const { z: explicitV4 } = localRequire("zod/v4");
     const nested = z.object({

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db, appUsers } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { logger } from "../../lib/logger";
+import { isParticipant } from "./membership";
 
 const router = Router();
 
@@ -39,6 +40,11 @@ router.post("/conversations/:id/typing", async (req, res) => {
   const convId = Number(req.params["id"]);
   const userId = req.session.userId!;
 
+  if (!Number.isInteger(convId) || !(await isParticipant(convId, userId))) {
+    res.status(403).json({ error: "Not a participant" });
+    return;
+  }
+
   const displayName = await resolveDisplayName(userId);
 
   if (!typingRegistry.has(convId)) typingRegistry.set(convId, new Map());
@@ -51,7 +57,7 @@ router.post("/conversations/:id/typing", async (req, res) => {
 });
 
 // GET /conversations/:id/typing — returns who's currently typing (excluding caller)
-router.get("/conversations/:id/typing", (req, res) => {
+router.get("/conversations/:id/typing", async (req, res) => {
   const convId = Number(req.params["id"]);
   const currentUserId = req.session.userId!;
 
@@ -69,6 +75,13 @@ router.get("/conversations/:id/typing", (req, res) => {
         .filter(([uid]) => uid !== currentUserId)
         .map(([userId, { displayName }]) => ({ userId, displayName }))
     : [];
+
+  // Polled every few hundred ms, so only query membership when there is
+  // actually something to reveal.
+  if (typing.length > 0 && !(await isParticipant(convId, currentUserId))) {
+    res.status(403).json({ error: "Not a participant" });
+    return;
+  }
 
   res.json({ typing });
 });

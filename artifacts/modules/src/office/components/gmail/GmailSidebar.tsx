@@ -16,14 +16,7 @@ import { useState } from "react";
 import type { GmailLabel } from "@workspace/gmail-ui";
 
 export type LabelId =
-  | "INBOX"
-  | "STARRED"
-  | "SENT"
-  | "DRAFTS"
-  | "SPAM"
-  | "TRASH"
-  | "ALL"
-  | string;
+  "INBOX" | "STARRED" | "SENT" | "DRAFTS" | "SPAM" | "TRASH" | "ALL" | string;
 
 const SYSTEM_LABELS: {
   id: LabelId;

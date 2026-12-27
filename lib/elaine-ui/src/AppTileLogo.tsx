@@ -1,11 +1,7 @@
 import type { ReactNode } from "react";
 
 export type AppTileId =
-  | "pottery"
-  | "quilting"
-  | "travels"
-  | "ornaments"
-  | "office";
+  "pottery" | "quilting" | "travels" | "ornaments" | "office";
 
 /**
  * Per-app glyph + tile background for the shared square app logo. Every app

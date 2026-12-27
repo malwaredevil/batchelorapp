@@ -38,9 +38,7 @@ interface CropRect {
 }
 
 type DragKind =
-  | { kind: "handle"; id: HandleId }
-  | { kind: "move" }
-  | { kind: "pan" };
+  { kind: "handle"; id: HandleId } | { kind: "move" } | { kind: "pan" };
 
 interface DragState {
   type: DragKind;

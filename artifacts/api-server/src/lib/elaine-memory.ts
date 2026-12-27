@@ -12,12 +12,7 @@ import {
 
 export type ElaineMemoryScope = "household" | "personal" | "temporary";
 export type ElaineMemoryCategory =
-  | "fact"
-  | "preference"
-  | "instruction"
-  | "person"
-  | "place"
-  | "collection";
+  "fact" | "preference" | "instruction" | "person" | "place" | "collection";
 export type ElaineMemorySensitivity = "low" | "medium" | "high";
 
 function canAccessMemory(

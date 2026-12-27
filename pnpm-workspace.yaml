@@ -15,11 +15,11 @@ catalog:
   "@hookform/resolvers": 6.0.0
   vitest: "4.1.12"
   "@replit/connectors-sdk": "0.4.1"
-  "@replit/vite-plugin-cartographer": ^0.5.21
+  "@replit/vite-plugin-cartographer": ^0.6.1
   "@replit/vite-plugin-dev-banner": ^0.1.1
   "@replit/vite-plugin-runtime-error-modal": ^0.0.6
   "@tailwindcss/vite": ^4.3.5
-  "@tanstack/react-query": ^5.90.21
+  "@tanstack/react-query": ^5.108.9
   "@types/node": ^25.3.3
   "@types/react": ^19.2.0
   "@types/react-dom": ^19.2.0
@@ -33,12 +33,12 @@ catalog:
   lucide-react: ^0.545.0
   react: 19.1.0
   react-dom: 19.1.0
-  tailwind-merge: ^3.3.1
+  tailwind-merge: ^3.7.3
   tailwindcss: ^4.3.5
-  tsx: ^4.21.0
+  tsx: ^4.23.16
   vite: 7.3.8
   vite-plugin-pwa: ^1.3.0
-  wouter: ^3.3.5
+  wouter: ^3.13.0
   zod: 4.6.7
 
 minimumReleaseAge: 1440
@@ -138,11 +138,11 @@ overrides:
   "@xmldom/xmldom": ">=0.8.15 <0.9" # GHSA-6gmq-8vp8-gcm6: namespace-confusion issue; patched 0.8.15; mammoth expects ^0.8
   browserslist: ">=4.28.7 <5" # GHSA-c83g-rgw3-j3cx / GHSA-73wf-gq98-2v4g: arbitrary file read + poisoned-stats DoS; patched 4.28.7
   cross-spawn: "7.1.1" # Patched Windows command/argument injection; preserve ESLint's CommonJS-compatible major.
-  dompurify: "3.5.1" # Includes GHSA-hrxw-jjj6-2g2j SAFE_FOR_TEMPLATES fix; retain the parent's major.
+  dompurify: "3.5.2" # Includes GHSA-hrxw-jjj6-2g2j SAFE_FOR_TEMPLATES fix; retain the parent's major.
   fast-copy: "4.1.2" # GHSA-jggr-w7fw-pc2j: stack exhaustion; compatible pino-pretty transitive patch.
   fast-uri: "3.1.9" # Patched URI scheme and host canonicalization.
   "undici@^7": "7.30.1" # Patched EventSource/SRI/content-encoding handling; preserve jsdom's major.
-  "undici@^8": "8.12.2" # Same fixes, preserving the API server's major.
+  "undici@^8": "8.14.1" # Same fixes, preserving the API server's major.
   "zod@^4": "4.6.7" # Constrained collection memory exhaustion.
   serialize-javascript: "7.1.3" # Patched serialized function closing-script escaping; preserve major.
   ip-address: "10.7.4" # Also closes GHSA-rxp7-6hxx-x8q5 IPv6 zone parsing ReDoS; retain express-rate-limit's major.
@@ -185,3 +185,4 @@ overrides:
   # Keep the modern workspace-wide override while scoping this compatibility edge.
   "p-locate@5>p-limit": "3.1.0"
   p-limit: "^7.2.0"
+  "@types/pg": "8.23.1" # Single copy: connect-pg-simple types must accept the app's pg Pool.

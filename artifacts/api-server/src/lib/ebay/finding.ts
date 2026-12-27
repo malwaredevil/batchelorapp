@@ -198,8 +198,7 @@ export async function findCompletedItems(
   const data = (await resp.json()) as Record<string, unknown>;
   const response = first(
     data["findCompletedItemsResponse"] as
-      | Record<string, unknown[]>[]
-      | undefined,
+      Record<string, unknown[]>[] | undefined,
   );
 
   const ack = first(response?.["ack"] as string[] | undefined);
@@ -287,8 +286,7 @@ export async function findItemsByUpc(
   const data = (await resp.json()) as Record<string, unknown>;
   const response = first(
     data["findItemsByProductResponse"] as
-      | Record<string, unknown[]>[]
-      | undefined,
+      Record<string, unknown[]>[] | undefined,
   );
 
   const ack = first(response?.["ack"] as string[] | undefined);
@@ -358,8 +356,7 @@ export async function probeFindingApi(appId: string): Promise<{
     const data = (await resp.json()) as Record<string, unknown>;
     const response = first(
       data["findCompletedItemsResponse"] as
-        | Record<string, unknown[]>[]
-        | undefined,
+        Record<string, unknown[]>[] | undefined,
     );
     const ack = first(response?.["ack"] as string[] | undefined);
     if (ack === "Success" || ack === "Warning") {

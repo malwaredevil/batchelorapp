@@ -853,18 +853,7 @@ export default function LayoutComposer() {
         data: {
           name: tpl.name,
           gridSize: tpl.gridW as
-            | 1
-            | 2
-            | 3
-            | 4
-            | 5
-            | 6
-            | 7
-            | 8
-            | 9
-            | 10
-            | 11
-            | 12,
+            1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12,
           cells: tpl.cells,
           seams: tpl.seams.map((s) => ({
             axis: s.axis,

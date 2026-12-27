@@ -39,10 +39,7 @@ export type NotificationEventType =
   (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES];
 
 export type NotificationSeverity =
-  | "informational"
-  | "attention"
-  | "important"
-  | "critical";
+  "informational" | "attention" | "important" | "critical";
 
 // ---------------------------------------------------------------------------
 // Create / upsert a notification event + fan out to recipients
@@ -414,10 +411,7 @@ export async function updateNotificationState(
 }
 
 export type BulkNotificationAction =
-  | "read"
-  | "unread"
-  | "dismissed"
-  | "acknowledged";
+  "read" | "unread" | "dismissed" | "acknowledged";
 
 export async function bulkUpdateNotificationState(
   userId: number,

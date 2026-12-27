@@ -6,11 +6,7 @@ import { Check, X, Pencil, Calendar, Upload, Hash, Copy } from "lucide-react";
 import { toast } from "sonner";
 
 export type InlineFieldIconType =
-  | "text"
-  | "date"
-  | "number"
-  | "upload"
-  | "custom";
+  "text" | "date" | "number" | "upload" | "custom";
 
 const ICONS: Record<
   InlineFieldIconType,

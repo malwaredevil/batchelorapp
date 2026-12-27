@@ -616,27 +616,25 @@ export default function Quilts() {
           items={compareMode.selectedIds
             .map((id) => quilts.find((q) => q.id === id))
             .filter((q): q is QuiltSummary => Boolean(q))
-            .map(
-              (quilt): CompareItem => ({
-                id: quilt.id,
-                name: quilt.name,
-                imageUrl: quilt.imageUrl,
-                href: `/quilting/quilts/${quilt.id}`,
-                fields: [
-                  { label: "Recipient", value: quilt.recipient },
-                  {
-                    label: "Size",
-                    value:
-                      quilt.sizeWidth && quilt.sizeHeight
-                        ? `${quilt.sizeWidth}" × ${quilt.sizeHeight}"`
-                        : undefined,
-                  },
-                  { label: "Completed", value: quilt.dateCompleted },
-                ],
-                colors: quilt.dominantColors ?? [],
-                colorToHex,
-              }),
-            )}
+            .map((quilt): CompareItem => ({
+              id: quilt.id,
+              name: quilt.name,
+              imageUrl: quilt.imageUrl,
+              href: `/quilting/quilts/${quilt.id}`,
+              fields: [
+                { label: "Recipient", value: quilt.recipient },
+                {
+                  label: "Size",
+                  value:
+                    quilt.sizeWidth && quilt.sizeHeight
+                      ? `${quilt.sizeWidth}" × ${quilt.sizeHeight}"`
+                      : undefined,
+                },
+                { label: "Completed", value: quilt.dateCompleted },
+              ],
+              colors: quilt.dominantColors ?? [],
+              colorToHex,
+            }))}
           onClose={() => {
             setShowCompareModal(false);
             compareMode.exit();

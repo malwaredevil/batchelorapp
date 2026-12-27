@@ -87,8 +87,7 @@ export async function searchHallmark(
   );
 
   const raw = items[0] as unknown as
-    | (HallmarkSearchResult & { found: boolean })
-    | undefined;
+    (HallmarkSearchResult & { found: boolean }) | undefined;
 
   if (!raw) {
     logger.warn({ input }, "hallmark-search: actor returned no dataset items");

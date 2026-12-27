@@ -1,10 +1,5 @@
 export type CommStatus =
-  | "pending"
-  | "sending"
-  | "sent"
-  | "error"
-  | "verified"
-  | "indeterminate";
+  "pending" | "sending" | "sent" | "error" | "verified" | "indeterminate";
 
 /**
  * Keep the phone lane's outcome distinct from a successful call placement.

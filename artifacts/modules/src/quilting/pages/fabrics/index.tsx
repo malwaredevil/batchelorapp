@@ -1012,24 +1012,22 @@ export default function Fabrics() {
           items={compareMode.selectedIds
             .map((id) => fabrics.find((f) => f.id === id))
             .filter((f): f is (typeof fabrics)[number] => Boolean(f))
-            .map(
-              (fabric): CompareItem => ({
-                id: fabric.id,
-                name: fabric.name,
-                imageUrl: fabric.imageUrl,
-                href: `/quilting/fabrics/${fabric.id}`,
-                fields: [
-                  { label: "Designer", value: fabric.designer },
-                  { label: "Print type", value: fabric.printType },
-                  {
-                    label: "Quantity",
-                    value: `${fabric.quantity} ${fabric.quantityUnit}`,
-                  },
-                ],
-                colors: fabric.dominantColors ?? [],
-                colorToHex,
-              }),
-            )}
+            .map((fabric): CompareItem => ({
+              id: fabric.id,
+              name: fabric.name,
+              imageUrl: fabric.imageUrl,
+              href: `/quilting/fabrics/${fabric.id}`,
+              fields: [
+                { label: "Designer", value: fabric.designer },
+                { label: "Print type", value: fabric.printType },
+                {
+                  label: "Quantity",
+                  value: `${fabric.quantity} ${fabric.quantityUnit}`,
+                },
+              ],
+              colors: fabric.dominantColors ?? [],
+              colorToHex,
+            }))}
           onClose={() => {
             setShowCompareModal(false);
             compareMode.exit();

@@ -6,9 +6,7 @@ export interface OrnamentIdentityValues {
 }
 
 export type OrnamentMaintenanceField =
-  | "embedding"
-  | "seriesOrCollection"
-  | "year";
+  "embedding" | "seriesOrCollection" | "year";
 
 /**
  * Limits evidence-refresh writes to fields Maintenance still considers missing.

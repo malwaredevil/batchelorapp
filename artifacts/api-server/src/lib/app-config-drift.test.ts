@@ -123,12 +123,7 @@ function classifyFallback(
  */
 function expectedFallbackKind(
   declaredType:
-    | "string"
-    | "integer"
-    | "float"
-    | "boolean"
-    | "time"
-    | "day-list",
+    "string" | "integer" | "float" | "boolean" | "time" | "day-list",
 ): "number" | "boolean" | "string" {
   if (declaredType === "integer" || declaredType === "float") return "number";
   if (declaredType === "time" || declaredType === "day-list") return "string";

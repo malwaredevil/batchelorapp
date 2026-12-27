@@ -34,22 +34,10 @@ export interface IngestionAdapter {
 }
 
 export type IngestionRunStatus =
-  | "pending"
-  | "running"
-  | "completed"
-  | "failed"
-  | "cancelled";
+  "pending" | "running" | "completed" | "failed" | "cancelled";
 
 export type IngestionCandidateStatus =
-  | "pending"
-  | "matched"
-  | "merged"
-  | "rejected";
+  "pending" | "matched" | "merged" | "rejected";
 
 export type IngestionAdapterType =
-  | "apify"
-  | "rest"
-  | "jina_reader"
-  | "web_search"
-  | "webhook"
-  | "manual";
+  "apify" | "rest" | "jina_reader" | "web_search" | "webhook" | "manual";

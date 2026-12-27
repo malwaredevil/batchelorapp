@@ -241,8 +241,7 @@ router.post(
         text?: string;
         html?: string;
         headers?:
-          | Record<string, string>
-          | Array<{ name: string; value: string }>;
+          Record<string, string> | Array<{ name: string; value: string }>;
         message_id?: string;
       };
     };

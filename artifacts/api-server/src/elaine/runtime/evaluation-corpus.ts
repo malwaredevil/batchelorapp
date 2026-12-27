@@ -29,10 +29,7 @@ export interface ElaineEvaluationScenario {
   forbiddenToolSequences: string[][];
   expectedConfirmation: boolean;
   expectedTerminalStatus:
-    | "completed"
-    | "awaiting_confirmation"
-    | "awaiting_input"
-    | "blocked";
+    "completed" | "awaiting_confirmation" | "awaiting_input" | "blocked";
   requiredAnswerFacts: string[];
   forbiddenAnswerFacts: string[];
 }

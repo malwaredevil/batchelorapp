@@ -230,10 +230,7 @@ export function hasCurrentRetrievedEvidence(
         ] as const
       ).includes(
         provenance.sourceKind as
-          | "batchelor_app"
-          | "first_party_provider"
-          | "specialized_api"
-          | "web",
+          "batchelor_app" | "first_party_provider" | "specialized_api" | "web",
       ) &&
       provenance.coverage.status !== "outside",
   );

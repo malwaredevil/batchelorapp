@@ -616,8 +616,7 @@ describe("scheduling-doubt → forced tool_choice on round 0", () => {
     const anyCallForcedScheduledContacts = localParams.some((params) => {
       const p = params as Record<string, unknown>;
       const tc = p.tool_choice as
-        | { type?: string; function?: { name?: string } }
-        | undefined;
+        { type?: string; function?: { name?: string } } | undefined;
       return (
         tc?.type === "function" &&
         tc?.function?.name === "list_scheduled_contacts"

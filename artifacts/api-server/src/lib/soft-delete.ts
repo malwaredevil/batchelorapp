@@ -2,8 +2,7 @@ import { db } from "@workspace/db";
 import { logger } from "./logger";
 
 let _householdActivityLog:
-  | typeof import("@workspace/db").householdActivityLog
-  | null = null;
+  typeof import("@workspace/db").householdActivityLog | null = null;
 async function getLogTable() {
   if (!_householdActivityLog) {
     const mod = await import("@workspace/db");

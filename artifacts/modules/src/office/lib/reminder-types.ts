@@ -13,12 +13,7 @@ export interface ReminderLeadTime {
 }
 
 export type ReminderRecurrenceIntervalUnit =
-  | "minutes"
-  | "hours"
-  | "days"
-  | "weeks"
-  | "months"
-  | "years";
+  "minutes" | "hours" | "days" | "weeks" | "months" | "years";
 
 export type ReminderStatus = "active" | "done" | "cancelled";
 

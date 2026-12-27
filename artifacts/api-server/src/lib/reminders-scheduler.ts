@@ -398,11 +398,7 @@ export async function dispatchElaineActionReminder(
   }
   if (actionType === "message_contact") {
     const channel = (p.channel ?? "auto") as
-      | "auto"
-      | "sms"
-      | "slack"
-      | "email"
-      | "elaine_chat";
+      "auto" | "sms" | "slack" | "email" | "elaine_chat";
     const contactName = String(p.contactName ?? "");
     const message = String(p.message ?? "");
     return receiptContext

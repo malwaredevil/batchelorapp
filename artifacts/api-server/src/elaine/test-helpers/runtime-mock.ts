@@ -61,8 +61,7 @@ export interface RuntimeMockShape {
   mapWithConcurrency: unknown;
   MODEL_VISIBLE_HARD_TOOL_NAMES: Set<string>;
   MODEL_VISIBLE_HARD_TOOL_STATUS_LABELS:
-    | Map<string, string>
-    | Record<string, string>;
+    Map<string, string> | Record<string, string>;
   persistElaineTraceBestEffort: unknown;
   preparedActionAcknowledgement: unknown;
   provenanceForTool: unknown;

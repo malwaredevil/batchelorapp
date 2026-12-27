@@ -2600,8 +2600,7 @@ const TRAVEL_ACTION_EXECUTORS: Record<TravelActionType, ActionExecutor> = {
       "compact";
     const actionConfirmationMode =
       (existing?.actionConfirmationMode as
-        | ActionConfirmationMode
-        | undefined) ?? "one_by_one";
+        ActionConfirmationMode | undefined) ?? "one_by_one";
     await db
       .insert(elaineSettings)
       .values({ userId, enabled, actionConfirmationMode, chatWindowSize })
@@ -4850,8 +4849,7 @@ router.post("/chat", async (req, res) => {
     .where(eq(elaineSettings.userId, userId));
   const actionConfirmationMode: ActionConfirmationMode =
     (settingsRow?.actionConfirmationMode as
-      | ActionConfirmationMode
-      | undefined) ?? "one_by_one";
+      ActionConfirmationMode | undefined) ?? "one_by_one";
 
   const appLabel = CURRENT_APP_LABEL[appId];
   const userTimezone = await getUserTimezone(userId);
@@ -4891,8 +4889,7 @@ router.post("/chat", async (req, res) => {
     xlsx: "Excel spreadsheet",
   };
   const userTurnContent:
-    | OpenAI.Chat.Completions.ChatCompletionContentPart[]
-    | string =
+    OpenAI.Chat.Completions.ChatCompletionContentPart[] | string =
     hasImages || hasPdfs || hasDocs || hasPageScreenshot
       ? [
           ...(hasPdfs
@@ -4931,15 +4928,20 @@ router.post("/chat", async (req, res) => {
   // their original upload filename so the UI never has to fall back to the
   // random UUID storage path when rendering the chip.
   const allAttachmentUrls: AttachmentRef[] = [
-    ...(attachmentUrls ?? []).map(
-      (url): AttachmentRef => ({ url, type: "image" }),
-    ),
-    ...(attachmentPdfs?.map(
-      (p): AttachmentRef => ({ url: p.url, type: "pdf", name: p.name }),
-    ) ?? []),
-    ...(attachmentDocs?.map(
-      (d): AttachmentRef => ({ url: d.url, type: d.docType, name: d.name }),
-    ) ?? []),
+    ...(attachmentUrls ?? []).map((url): AttachmentRef => ({
+      url,
+      type: "image",
+    })),
+    ...(attachmentPdfs?.map((p): AttachmentRef => ({
+      url: p.url,
+      type: "pdf",
+      name: p.name,
+    })) ?? []),
+    ...(attachmentDocs?.map((d): AttachmentRef => ({
+      url: d.url,
+      type: d.docType,
+      name: d.name,
+    })) ?? []),
   ];
 
   const travelReferenceMessages = isTravelsAppTurn
@@ -5154,22 +5156,18 @@ router.post("/chat", async (req, res) => {
     hasImages || hasPdfs || hasPageScreenshot
       ? [
           ...(hasPdfs
-            ? attachmentPdfs!.map(
-                (pdf): ResponseInputContent => ({
-                  type: "input_text",
-                  text: `[Attached PDF: ${pdf.name}]\n${pdf.extractedText ?? "(no text extracted)"}`,
-                }),
-              )
+            ? attachmentPdfs!.map((pdf): ResponseInputContent => ({
+                type: "input_text",
+                text: `[Attached PDF: ${pdf.name}]\n${pdf.extractedText ?? "(no text extracted)"}`,
+              }))
             : []),
           { type: "input_text", text: message },
           ...(hasImages
-            ? attachmentUrls!.map(
-                (url): ResponseInputContent => ({
-                  type: "input_image",
-                  image_url: url,
-                  detail: "high",
-                }),
-              )
+            ? attachmentUrls!.map((url): ResponseInputContent => ({
+                type: "input_image",
+                image_url: url,
+                detail: "high",
+              }))
             : []),
           ...(hasPageScreenshot
             ? [
@@ -5227,16 +5225,14 @@ router.post("/chat", async (req, res) => {
         ...message,
       }),
     ),
-    ...history.map(
-      (historyMessage): EasyInputMessage => ({
-        type: "message",
-        role: historyMessage.role,
-        content: stripElaineCitationMetadata(historyMessage.content),
-        ...(historyMessage.role === "assistant"
-          ? { phase: "final_answer" as const }
-          : {}),
-      }),
-    ),
+    ...history.map((historyMessage): EasyInputMessage => ({
+      type: "message",
+      role: historyMessage.role,
+      content: stripElaineCitationMetadata(historyMessage.content),
+      ...(historyMessage.role === "assistant"
+        ? { phase: "final_answer" as const }
+        : {}),
+    })),
     { type: "message", role: "developer", content: planForModel },
     { type: "message", ...buildPageReferenceMessage(pageContext) },
     ...responseTravelReferences,

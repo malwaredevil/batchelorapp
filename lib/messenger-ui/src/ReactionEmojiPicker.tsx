@@ -12,18 +12,57 @@ interface ReactionEmojiPickerProps {
 }
 
 const DESIRED_HEIGHT = 340;
+const PICKER_WIDTH = 300;
 const VIEWPORT_MARGIN = 12;
+const ANCHOR_GAP = 6;
+
+interface Placement {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
+/** Viewport coordinates for the picker, always fully on screen. */
+export function placeReactionPicker(
+  anchor: { top: number; bottom: number; left: number; right: number },
+  viewport: { width: number; height: number },
+  align: "left" | "right",
+): Placement {
+  const spaceAbove = anchor.top - ANCHOR_GAP - VIEWPORT_MARGIN;
+  const spaceBelow =
+    viewport.height - anchor.bottom - ANCHOR_GAP - VIEWPORT_MARGIN;
+  const above = spaceAbove >= DESIRED_HEIGHT || spaceAbove >= spaceBelow;
+  const height = Math.min(
+    DESIRED_HEIGHT,
+    Math.max(220, above ? spaceAbove : spaceBelow),
+    viewport.height - 2 * VIEWPORT_MARGIN,
+  );
+  const width = Math.min(PICKER_WIDTH, viewport.width - 2 * VIEWPORT_MARGIN);
+  const clamp = (value: number, max: number) =>
+    Math.max(VIEWPORT_MARGIN, Math.min(value, max - VIEWPORT_MARGIN));
+  return {
+    top: clamp(
+      above ? anchor.top - ANCHOR_GAP - height : anchor.bottom + ANCHOR_GAP,
+      viewport.height - height,
+    ),
+    left: clamp(
+      align === "right" ? anchor.right - width : anchor.left,
+      viewport.width - width,
+    ),
+    width,
+    height,
+  };
+}
 
 /**
  * Full categorized/searchable emoji grid opened from a message's "+" more-
  * reactions button (Teams-style — the compact toolbar only shows a few quick
  * emoji directly; this is the rest of the library).
  *
- * Measures the anchor button's position in the viewport once on open and
- * flips above/below (whichever side has more room) with a height capped to
- * fit, so it can never render partly off the top or bottom of the screen —
- * unlike the old fixed small popup, which always opened upward and ran off
- * the top of the page for messages near the top of the scrollable list.
+ * Uses viewport-fixed positioning so the scrolling message list cannot clip
+ * it, while staying a DOM child of the toolbar so outside-click handling of
+ * the surrounding messenger window still treats it as inside.
  */
 export function ReactionEmojiPicker({
   anchorRef,
@@ -33,38 +72,28 @@ export function ReactionEmojiPicker({
   onClose,
 }: ReactionEmojiPickerProps) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const [placement, setPlacement] = useState<{
-    side: "above" | "below";
-    height: number;
-  } | null>(null);
+  const [placement, setPlacement] = useState<Placement | null>(null);
 
   useEffect(() => {
-    const anchor = anchorRef.current;
-    if (!anchor) return;
-    const rect = anchor.getBoundingClientRect();
-    const spaceAbove = rect.top;
-    const spaceBelow = window.innerHeight - rect.bottom;
-    if (
-      spaceAbove >= DESIRED_HEIGHT + VIEWPORT_MARGIN ||
-      spaceAbove >= spaceBelow
-    ) {
-      setPlacement({
-        side: "above",
-        height: Math.max(
-          220,
-          Math.min(DESIRED_HEIGHT, spaceAbove - VIEWPORT_MARGIN),
+    function measure() {
+      const anchor = anchorRef.current;
+      if (!anchor) return;
+      setPlacement(
+        placeReactionPicker(
+          anchor.getBoundingClientRect(),
+          { width: window.innerWidth, height: window.innerHeight },
+          align,
         ),
-      });
-    } else {
-      setPlacement({
-        side: "below",
-        height: Math.max(
-          220,
-          Math.min(DESIRED_HEIGHT, spaceBelow - VIEWPORT_MARGIN),
-        ),
-      });
+      );
     }
-  }, [anchorRef]);
+    measure();
+    window.addEventListener("resize", measure);
+    document.addEventListener("scroll", measure, true);
+    return () => {
+      window.removeEventListener("resize", measure);
+      document.removeEventListener("scroll", measure, true);
+    };
+  }, [anchorRef, align]);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
@@ -80,13 +109,10 @@ export function ReactionEmojiPicker({
     <div
       ref={rootRef}
       style={{
-        position: "absolute",
-        ...(placement?.side === "below"
-          ? { top: "calc(100% + 6px)" }
-          : { bottom: "calc(100% + 6px)" }),
-        ...(align === "right" ? { right: 0 } : { left: 0 }),
-        width: 300,
-        maxWidth: "calc(100vw - 24px)",
+        position: "fixed",
+        top: placement?.top ?? 0,
+        left: placement?.left ?? 0,
+        width: placement?.width ?? PICKER_WIDTH,
         background: "hsl(var(--card))",
         border: "1px solid hsl(var(--border))",
         borderRadius: 12,

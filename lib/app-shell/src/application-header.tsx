@@ -205,7 +205,7 @@ export function ApplicationHeader({
         await queryClient.cancelQueries();
       },
       onSuccess: () => {
-        queryClient.setQueryData(getGetCurrentUserQueryKey(), null);
+        queryClient.setQueryData([...getGetCurrentUserQueryKey()], null);
         window.location.href = crossAppUrl("/login");
       },
       onError: () => toast.error("Could not sign out. Please try again."),
